@@ -3700,10 +3700,6 @@ function submitPlaylist() {
 $('btn-playlist-go').addEventListener('click', submitPlaylist);
 $('playlist-url').addEventListener('keydown', e => { if (e.key === 'Enter') submitPlaylist(); });
 
-$('btn-h2h').addEventListener('click', () => {
-  showToast('Head-to-head mode is coming soon — analyze one library at a time for now.');
-});
-
 $('btn-download').addEventListener('click', handleDownload);
 $('btn-share').addEventListener('click', handleShare);
 $('btn-rigged').addEventListener('click', handleRigged);
