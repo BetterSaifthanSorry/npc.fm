@@ -1,0 +1,3231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>npc.fm — how much of your music is TikTok?</title>
+<meta name="description" content="Connect Spotify and find out how much of your taste came from a 15-second video." />
+
+<!-- Google Fonts: Space Grotesk (display) + JetBrains Mono (body/data) -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --border: #2a2a2a;
+    --accent: #39FF14;       /* NPC neon green */
+    --anti: #a78bfa;         /* "based" muted purple */
+    --text: #f0f0f0;
+    --muted: #666;
+    --display: 'Space Grotesk', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ---------- Focus rings (quality floor) ---------- */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Layout ---------- */
+  .wordmark {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    padding: 22px 26px;
+  }
+  .wordmark .npc { color: var(--text); }
+  .wordmark .dot { color: var(--muted); }
+
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  .view { display: none; animation: fadeIn 0.35s ease; }
+  .view.active { display: block; }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ---------- Landing ---------- */
+  .landing { padding-top: 40px; max-width: 600px; margin: 0 auto; }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(34px, 6vw, 56px);
+    line-height: 1.05;
+    letter-spacing: -1px;
+    margin: 12px 0 18px;
+  }
+
+  .subcopy {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 36px;
+    max-width: 460px;
+  }
+
+  .cta-stack { display: flex; flex-direction: column; gap: 12px; max-width: 380px; }
+
+  /* ---------- Buttons ---------- */
+  button {
+    font-family: var(--mono);
+    cursor: pointer;
+    border-radius: 999px;
+    transition: background 0.15s ease, border-color 0.15s ease, filter 0.15s ease, transform 0.05s ease;
+  }
+  button:active { transform: translateY(1px); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0a0a0a;
+    border: none;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 15px 24px;
+  }
+  .btn-primary:hover { filter: brightness(1.12); }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-weight: 500;
+    font-size: 15px;
+    padding: 15px 24px;
+  }
+  .btn-outline:hover { border-color: #555; background: #161616; }
+
+  .btn-ghost {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 13px;
+    padding: 8px 4px;
+    text-decoration: none;
+  }
+  .btn-ghost:hover { text-decoration: underline; color: #888; }
+
+  .footnote {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 32px;
+    max-width: 440px;
+  }
+
+  /* Playlist input */
+  .playlist-input-wrap {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .playlist-input-wrap.open { display: flex; }
+  input[type="text"] {
+    font-family: var(--mono);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 14px;
+    padding: 14px 16px;
+    width: 100%;
+  }
+  input[type="text"]::placeholder { color: #444; }
+
+  .inline-error {
+    color: #ff5555;
+    font-size: 13px;
+    min-height: 18px;
+    margin-top: 4px;
+  }
+
+  /* ---------- Loading ---------- */
+  .loading-wrap {
+    padding-top: 90px;
+    max-width: 480px;
+    margin: 0 auto;
+    text-align: left;
+  }
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 22px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.3s ease;
+  }
+  .progress-fill.indeterminate {
+    width: 35% !important;
+    animation: indet 1.2s ease-in-out infinite;
+  }
+  @keyframes indet {
+    0% { margin-left: -35%; }
+    100% { margin-left: 100%; }
+  }
+  .status-line {
+    font-family: var(--mono);
+    font-size: 15px;
+    color: var(--text);
+    margin-bottom: 12px;
+    min-height: 22px;
+  }
+  .quip-line {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    min-height: 20px;
+    transition: opacity 0.4s ease;
+  }
+
+  /* ---------- Results ---------- */
+  .results-wrap { max-width: 640px; margin: 0 auto; }
+
+  .donut-wrap {
+    position: relative;
+    width: 240px;
+    height: 240px;
+    margin: 24px auto 8px;
+  }
+  .donut-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .donut-track { fill: none; stroke: var(--anti); stroke-width: 22; opacity: 0.85; }
+  .donut-arc {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 22;
+    stroke-linecap: round;
+  }
+  .donut-number {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 62px;
+    letter-spacing: -2px;
+  }
+  .donut-number.shake { animation: shake 0.4s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(3px); }
+  }
+
+  .verdict {
+    text-align: center;
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: clamp(20px, 4vw, 26px);
+    margin: 6px auto 4px;
+    max-width: 480px;
+    line-height: 1.25;
+  }
+  .verdict.cope { color: var(--accent); }
+  .verdict-sub {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 18px;
+  }
+
+  /* Banner / notices */
+  .banner {
+    display: none;
+    background: #1a1410;
+    border: 1px solid #4a3a1a;
+    color: #d8b878;
+    font-size: 13px;
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin: 0 0 18px;
+    text-align: center;
+  }
+  .banner.show { display: block; }
+
+  /* F1 — Most NPC callout */
+  .most-npc {
+    display: none;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    min-height: 80px;
+    background: var(--surface);
+    border: 1px solid rgba(57, 255, 20, 0.4);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin: 18px 0;
+  }
+  .most-npc.show { display: flex; }
+  .most-npc.animate { animation: riseIn 0.4s ease both; animation-delay: 0.2s; }
+  @keyframes riseIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .most-npc .emoji { font-size: 32px; line-height: 1; }
+  .most-npc .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .most-npc .title {
+    font-family: var(--display);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1.2;
+  }
+
+  /* Stats */
+  .stats {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 18px;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 14px;
+    padding: 6px 0;
+  }
+  .stat-row .label { color: var(--muted); }
+  .stat-row .value { font-weight: 700; }
+  .stat-row.npc .value { color: var(--accent); }
+  .stat-row.based .value { color: var(--anti); }
+
+  /* Share row */
+  .share-row { display: flex; gap: 12px; margin-bottom: 26px; }
+  .share-row button { flex: 1; }
+
+  /* Song list */
+  .songs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+  .song-col h3 {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin: 0 0 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .song-col.npc h3 { color: var(--accent); }
+  .song-col.based h3 { color: var(--anti); }
+  .song-scroll {
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .song {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 7px 8px;
+    border-radius: 8px;
+    transition: background 0.15s ease;
+  }
+  .song:hover { background: #1a1a1a; }
+  .song .emoji { flex-shrink: 0; }
+  .song .name { color: #ccc; word-break: break-word; }
+  .more-note { color: var(--muted); font-size: 12px; padding: 8px; }
+  .empty-col { color: var(--muted); font-size: 13px; line-height: 1.5; padding: 8px; }
+
+  /* bottom actions */
+  .bottom-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    margin-top: 8px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 13px;
+    padding: 12px 20px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  footer {
+    text-align: center;
+    color: #333;
+    font-size: 12px;
+    padding: 24px;
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 560px) {
+    .songs { grid-template-columns: 1fr; }
+    .song-col.based { order: 2; }
+    .song-col.npc { order: 1; }
+    .share-row { flex-direction: column; }
+    .donut-wrap { width: 200px; height: 200px; }
+    .donut-number { font-size: 52px; }
+    main { padding: 0 18px 60px; }
+  }
+
+  /* ---------- Reduced motion ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="wordmark"><span class="npc">npc</span><span class="dot">.fm</span></div>
+
+<main>
+  <!-- ============ VIEW 1: LANDING ============ -->
+  <section id="view-landing" class="view active">
+    <div class="landing">
+      <h1>How much of your playlist is TikTok music?</h1>
+      <p class="subcopy">Connect Spotify and find out how much of your taste came from a 15-second video.</p>
+
+      <div class="cta-stack">
+        <button class="btn-primary" id="btn-connect">Connect Spotify</button>
+        <button class="btn-outline" id="btn-playlist-toggle">Analyze a public playlist</button>
+
+        <div class="playlist-input-wrap" id="playlist-wrap">
+          <input type="text" id="playlist-url" placeholder="https://open.spotify.com/playlist/..." autocomplete="off" spellcheck="false" />
+          <button class="btn-primary" id="btn-playlist-go">Analyze it</button>
+        </div>
+
+        <!-- F4 placeholder (head-to-head: coming soon) -->
+        <button class="btn-ghost" id="btn-h2h" style="text-align:left;padding-top:6px;">⚔️ Settle a fight: you vs a friend — coming soon</button>
+
+        <div class="inline-error" id="landing-error"></div>
+      </div>
+
+      <p class="footnote">
+        We don't save anything — your tracks aren't stored anywhere. Everything runs in your browser;
+        songs are matched against known TikTok playlists.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ VIEW 2: LOADING ============ -->
+  <section id="view-loading" class="view">
+    <div class="loading-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="status-line" id="status-line">Starting…</div>
+      <div class="quip-line" id="quip-line"></div>
+    </div>
+  </section>
+
+  <!-- ============ VIEW 3: RESULTS ============ -->
+  <section id="view-results" class="view">
+    <div class="results-wrap">
+      <div class="donut-wrap">
+        <svg viewBox="0 0 220 220" aria-hidden="true">
+          <circle class="donut-track" cx="110" cy="110" r="85"></circle>
+          <circle class="donut-arc" id="donut-arc" cx="110" cy="110" r="85"></circle>
+        </svg>
+        <div class="donut-number" id="donut-number">0%</div>
+      </div>
+
+      <div class="verdict" id="verdict"></div>
+      <div class="verdict-sub" id="verdict-sub"></div>
+
+      <div class="banner" id="banner"></div>
+
+      <!-- F1 — Most NPC callout -->
+      <div class="most-npc" id="most-npc">
+        <div class="emoji">🧟</div>
+        <div>
+          <div class="eyebrow">Your most NPC song</div>
+          <div class="title" id="most-npc-title"></div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats" id="stats">
+        <div class="stat-row"><span class="label">Total tracks</span><span class="value" id="stat-total">0</span></div>
+        <div class="stat-row npc"><span class="label">NPC songs</span><span class="value" id="stat-list">0</span></div>
+        <div class="stat-row based"><span class="label">Actually yours</span><span class="value" id="stat-based">0</span></div>
+      </div>
+
+      <!-- F2 — Share row -->
+      <div class="share-row">
+        <button class="btn-outline" id="btn-download">Download image</button>
+        <button class="btn-primary" id="btn-share">Share</button>
+      </div>
+
+      <!-- Song list -->
+      <div class="songs">
+        <div class="song-col npc">
+          <h3>🧟 NPC songs</h3>
+          <div class="song-scroll" id="col-npc"></div>
+        </div>
+        <div class="song-col based">
+          <h3>🎸 Based songs</h3>
+          <div class="song-scroll" id="col-based"></div>
+        </div>
+      </div>
+
+      <div class="bottom-actions">
+        <!-- F3 — cope button -->
+        <button class="btn-ghost" id="btn-rigged">this is rigged 🙄</button>
+        <button class="btn-outline" id="btn-reset">Try another playlist</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><span class="npc" style="color:#444">npc.fm</span> — built to win arguments</footer>
+
+<div class="toast" id="toast"></div>
+
+<!-- offscreen canvas for share card -->
+<canvas id="share-canvas" width="1080" height="1080" style="display:none;"></canvas>
+
+<script>
+/* ============================================================
+   CONFIG — fill these in before running
+   ============================================================ */
+
+// From the Spotify Developer Dashboard (https://developer.spotify.com/dashboard).
+// Create an app, set Redirect URI to match REDIRECT_URI below, copy the Client ID here.
+const SPOTIFY_CLIENT_ID = '7951a58104ff409d8ba2ee8a40857271';
+
+// Must EXACTLY match the Redirect URI configured in the Spotify Dashboard.
+const REDIRECT_URI = 'http://127.0.0.1:8888';
+
+// NOTE: As of a 2024+ Spotify policy change, the Web API returns 403 Forbidden for
+// "Get Playlist Items" on any playlist the logged-in user does NOT own or collaborate on
+// (https://developer.spotify.com/documentation/web-api/reference/get-playlists-items).
+// That killed live reference-fetching of public TikTok playlists, so the reference data is
+// now baked into TIKTOK_SEED_LIST below (scraped from those playlists' public web pages).
+//
+// One-time scrape sources (kept here just for reference):
+//   57EG9lWmdn7HHofXuQVsow  Soave      — "TikTok Music 2026"
+//   0JFatPoPq82gNcPa4esOzj  Filtr      — "TikTok songs you can't get out of your head"
+//   2nzVCXza1cHdl0jk7vmdNQ  silvannisa — "tiktok music - tiktok hits 2026"
+//   3XDx4ZH82386rU1QKqWV2Q  (phonk)
+//   1H3AmBXPtLgPOwwf1WvUYb  (house/dance)
+
+// Offline-proof baseline: ~80 well-known TikTok/viral songs as [Artist, Track Name].
+// Matched by normalized (artist + name); costs zero API calls.
+const TIKTOK_SEED_BASE = [
+  ['Doja Cat', 'Say So'],
+  ['Megan Thee Stallion', 'Savage'],
+  ['StaySolidRocky', 'Party Girl'],
+  ['Roddy Ricch', 'The Box'],
+  ['Arizona Zervas', 'ROXANNE'],
+  ['SAINt JHN', 'Roses'],
+  ['Joji', 'Glimpse of Us'],
+  ['Olivia Rodrigo', 'drivers license'],
+  ['Lil Nas X', 'Old Town Road'],
+  ['BENEE', 'Supalonely'],
+  ['Powfu', 'death bed'],
+  ['Surfaces', 'Sunday Best'],
+  ['Y2K', 'Lalala'],
+  ['Tones and I', 'Dance Monkey'],
+  ['CJ', 'Whoopty'],
+  ['24kGoldn', 'Mood'],
+  ['Masked Wolf', 'Astronaut In The Ocean'],
+  ['The Kid LAROI', 'STAY'],
+  ['Glass Animals', 'Heat Waves'],
+  ['Maneskin', "Beggin'"],
+  ['Elton John', 'Cold Heart - PNAU Remix'],
+  ['Lizzo', 'About Damn Time'],
+  ['Kate Bush', 'Running Up That Hill (A Deal With God)'],
+  ['Steve Lacy', 'Bad Habit'],
+  ['Sam Smith', 'Unholy'],
+  ['Rema', 'Calm Down'],
+  ['PinkPantheress', "Boy's a liar Pt. 2"],
+  ['Miley Cyrus', 'Flowers'],
+  ['Yng Lvcas', 'La Bebe - Remix'],
+  ['Jung Kook', 'Seven (feat. Latto)'],
+  ['Olivia Rodrigo', 'vampire'],
+  ['Doja Cat', 'Paint The Town Red'],
+  ['Tate McRae', 'greedy'],
+  ['Doechii', 'What It Is (Block Boy)'],
+  ['Ice Spice', 'Munch (Feelin U)'],
+  ['GloRilla', 'Tomorrow 2'],
+  ['Central Cee', 'Doja'],
+  ['Lil Uzi Vert', 'Just Wanna Rock'],
+  ['Kali', 'Area Codes'],
+  ['SZA', 'Kill Bill'],
+  ['Metro Boomin', 'Creepin'],
+  ['Quevedo', 'Quevedo: Bzrp Music Sessions, Vol. 52'],
+  ['Bad Bunny', 'Titi Me Pregunto'],
+  ['Harry Styles', 'As It Was'],
+  ['Nicki Minaj', 'Super Freaky Girl'],
+  ['David Guetta', "I'm Good (Blue)"],
+  ['Em Beihold', 'Numb Little Bug'],
+  ['JVKE', 'golden hour'],
+  ['d4vd', 'Here With Me'],
+  ['Coi Leray', 'Players'],
+  ['Libianca', 'People'],
+  ['RAYE', 'Escapism.'],
+  ['Oliver Tree', 'Miss You'],
+  ['Eslabon Armado', 'Ella Baila Sola'],
+  ['FIFTY FIFTY', 'Cupid - Twin Version'],
+  ['Gunna', 'fukumean'],
+  ['Doja Cat', 'Vegas'],
+  ['Lil Nas X', 'INDUSTRY BABY'],
+  ['CKay', 'Love Nwantiti (ah ah ah)'],
+  ['ThxSoMch', 'SPIT IN MY FACE!'],
+  ['Mariah The Scientist', 'From A Woman'],
+  ['NewJeans', 'Super Shy'],
+  ['Taylor Swift', 'Cruel Summer'],
+  ['Mitski', 'My Love Mine All Mine'],
+  ['Sophie Ellis-Bextor', 'Murder On The Dancefloor'],
+  ['Djo', 'End of Beginning'],
+  ['Teddy Swims', 'Lose Control'],
+  ['Benson Boone', 'Beautiful Things'],
+  ['Hozier', 'Too Sweet'],
+  ['Chappell Roan', 'Good Luck, Babe!'],
+  ['Sabrina Carpenter', 'Espresso'],
+  ['Shaboozey', 'A Bar Song (Tipsy)'],
+  ['Tommy Richman', 'MILLION DOLLAR BABY'],
+  ['Artemas', 'i like the way you kiss me'],
+  ['Kendrick Lamar', 'Not Like Us'],
+  ['Billie Eilish', 'BIRDS OF A FEATHER'],
+  ['Lady Gaga', 'Die With A Smile'],
+  ['Gigi Perez', 'Sailor Song'],
+  ['ROSE', 'APT.'],
+];
+
+// Scraped (one-time) from public TikTok playlists' web pages.
+// This avoids hitting any Spotify playlist endpoints that are now 403 for non-owned playlists.
+const TIKTOK_SEED_SCRAPED = [
+  [
+    "Michael Jackson",
+    "Billie Jean"
+  ],
+  [
+    "Justin Bieber",
+    "Beauty And A Beat"
+  ],
+  [
+    "Dominic Fike",
+    "Babydoll"
+  ],
+  [
+    "sombr",
+    "back to friends"
+  ],
+  [
+    "Djo",
+    "End of Beginning"
+  ],
+  [
+    "Olivia Dean",
+    "Man I Need"
+  ],
+  [
+    "Tame Impala",
+    "Dracula"
+  ],
+  [
+    "HUNTR/X",
+    "Golden"
+  ],
+  [
+    "Michael Jackson",
+    "Beat It"
+  ],
+  [
+    "BTS",
+    "SWIM"
+  ],
+  [
+    "Bruno Mars",
+    "Risk It All"
+  ],
+  [
+    "Olivia Rodrigo",
+    "drop dead"
+  ],
+  [
+    "Bella Kay",
+    "iloveitiloveitiloveit"
+  ],
+  [
+    "Justin Bieber",
+    "Baby"
+  ],
+  [
+    "Braaheim",
+    "She's So High"
+  ],
+  [
+    "Thundatraxx",
+    "Every Breath You Take"
+  ],
+  [
+    "Toby Rose",
+    "Turn The Lights Off"
+  ],
+  [
+    "PinkPantheress",
+    "Stateside + Zara Larsson"
+  ],
+  [
+    "RAYE",
+    "WHERE IS MY HUSBAND!"
+  ],
+  [
+    "Justin Bieber",
+    "Sorry"
+  ],
+  [
+    "Alex Warren",
+    "Ordinary"
+  ],
+  [
+    "Braaheim",
+    "Take Me Home, Country Roads"
+  ],
+  [
+    "Bruno Mars",
+    "I Just Might"
+  ],
+  [
+    "Cigarettes After Sex",
+    "Cry"
+  ],
+  [
+    "She & Him",
+    "I Thought I Saw Your Face Today"
+  ],
+  [
+    "KATSEYE",
+    "Gabriela"
+  ],
+  [
+    "Luke James Shaffer",
+    "Surfin' U.S.A"
+  ],
+  [
+    "Braaheim",
+    "Hooked On A Feeling"
+  ],
+  [
+    "Dave",
+    "Raindance (feat. Tems)"
+  ],
+  [
+    "Olivia Dean",
+    "So Easy (To Fall In Love)"
+  ],
+  [
+    "MOONLGHT",
+    "Free Bird"
+  ],
+  [
+    "Luke James Shaffer",
+    "Sh-Boom (Life Could Be A Dream)"
+  ],
+  [
+    "Braaheim",
+    "Living Next Door to Alice"
+  ],
+  [
+    "Temper City",
+    "Self Aware"
+  ],
+  [
+    "Malcolm Todd",
+    "Earrings"
+  ],
+  [
+    "Janelle Monáe",
+    "Yoga (Copacabana) - Jersey Club Remix"
+  ],
+  [
+    "The Neighbourhood",
+    "Sweater Weather"
+  ],
+  [
+    "Tame Impala",
+    "Dracula - JENNIE Remix"
+  ],
+  [
+    "Zara Larsson",
+    "Lush Life"
+  ],
+  [
+    "Riton",
+    "Friday (feat. Mufasa & Hypeman) - Dopamine Re-Edit"
+  ],
+  [
+    "Dominic Fike",
+    "White Keys"
+  ],
+  [
+    "Michael Jackson",
+    "Human Nature"
+  ],
+  [
+    "Tyler, The Creator",
+    "See You Again (feat. Kali Uchis)"
+  ],
+  [
+    "F3miii",
+    "NOBLE"
+  ],
+  [
+    "Harry Styles",
+    "As It Was"
+  ],
+  [
+    "The Kid LAROI",
+    "GIRLS"
+  ],
+  [
+    "Sean Kingston",
+    "Eenie Meenie"
+  ],
+  [
+    "Khalid",
+    "Young Dumb & Broke"
+  ],
+  [
+    "Travis Scott",
+    "FE!N (feat. Playboi Carti)"
+  ],
+  [
+    "Melly Mike",
+    "Young Black & Rich"
+  ],
+  [
+    "The Kid LAROI",
+    "NIGHTS LIKE THIS"
+  ],
+  [
+    "BossMan Dlow",
+    "Motion Party"
+  ],
+  [
+    "BIA",
+    "WE ON GO"
+  ],
+  [
+    "T-Pain",
+    "Up Down (Do This All Day) (feat. B.o.B)"
+  ],
+  [
+    "Moonshine",
+    "Illusionary Daytime x Trackmaker"
+  ],
+  [
+    "Altare",
+    "bye"
+  ],
+  [
+    "sincerely Lue.",
+    "Secondhand"
+  ],
+  [
+    "starly",
+    "Kavkaz"
+  ],
+  [
+    "The Weeknd",
+    "One Of The Girls (with JENNIE, Lily Rose Depp)"
+  ],
+  [
+    "Wale",
+    "Bad (feat. Rihanna) - Remix"
+  ],
+  [
+    "G-Eazy",
+    "Tumblr Girls (feat. Christoph Andersson)"
+  ],
+  [
+    "Bruklin",
+    "Let’s See"
+  ],
+  [
+    "Tems",
+    "Me & U"
+  ],
+  [
+    "Robin S",
+    "Show Me Love"
+  ],
+  [
+    "Drake",
+    "Shut It Down"
+  ],
+  [
+    "Charli xcx",
+    "party 4 u"
+  ],
+  [
+    "ZEROBASEONE",
+    "TOP 5"
+  ],
+  [
+    "LONOWN",
+    "worry - ultra slowed"
+  ],
+  [
+    "Tyla",
+    "CHANEL"
+  ],
+  [
+    "Matt Goss",
+    "Thank You For The Pain"
+  ],
+  [
+    "PARTYNEXTDOOR",
+    "TBH"
+  ],
+  [
+    "Madonna",
+    "Vogue - Edit"
+  ],
+  [
+    "Chase Atlantic",
+    "Into It"
+  ],
+  [
+    "Don Toliver",
+    "You (feat. Travis Scott)"
+  ],
+  [
+    "Justin Bieber",
+    "One Less Lonely Girl"
+  ],
+  [
+    "Swedish House Mafia",
+    "Moth To A Flame (with The Weeknd)"
+  ],
+  [
+    "A$AP Rocky",
+    "Fashion Killa"
+  ],
+  [
+    "jsthebg",
+    "Swimming Pools"
+  ],
+  [
+    "Chase Atlantic",
+    "Swim"
+  ],
+  [
+    "JeLa",
+    "Dirty Love"
+  ],
+  [
+    "Justin Bieber",
+    "Confident"
+  ],
+  [
+    "WizTheMc",
+    "Show Me Love (with Tyla)"
+  ],
+  [
+    "Mareux",
+    "The Perfect Girl"
+  ],
+  [
+    "ATLXS",
+    "PASSO BEM SOLTO - Slowed"
+  ],
+  [
+    "Hensonn",
+    "Sahara"
+  ],
+  [
+    "Mr.Kitty",
+    "After Dark"
+  ],
+  [
+    "LeDoc",
+    "Gotta Return Some Videotapes"
+  ],
+  [
+    "Ogryzek",
+    "GLORY"
+  ],
+  [
+    "DVRST",
+    "Close Eyes"
+  ],
+  [
+    "Le Castle Vania",
+    "Don't Let Me Go"
+  ],
+  [
+    "Eternxlkz",
+    "SLAY!"
+  ],
+  [
+    "Phonkmode",
+    "SIGMA 4 LIFE"
+  ],
+  [
+    "Phonkmode",
+    "DEATH WISH"
+  ],
+  [
+    "akiaura",
+    "Sleepwalker - Slowed"
+  ],
+  [
+    "MoonDeity",
+    "NEON BLADE"
+  ],
+  [
+    "glwzbll",
+    "Untitled #13 (Super Slowed)"
+  ],
+  [
+    "SH|333|N",
+    "Hollow Tipsy"
+  ],
+  [
+    "S3BZS",
+    "MONTAGEM - PR FUNK"
+  ],
+  [
+    "plenka",
+    "Call Me - Slowed"
+  ],
+  [
+    "Neon Dreams",
+    "NEON DREAMS NIGHT DRIVE"
+  ],
+  [
+    "SAVAS",
+    "UNDERGROUND"
+  ],
+  [
+    "Luga",
+    "AUTOMOTIVO PASSEIO INFERNAL"
+  ],
+  [
+    "Dyan Dxddy",
+    "CUTE DEPRESSED"
+  ],
+  [
+    "Phonkmode",
+    "FUNK PERSA"
+  ],
+  [
+    "g3ox_em",
+    "GigaChad Theme - Phonk House Version"
+  ],
+  [
+    "DJSYNTHTOK",
+    "DATAFALL"
+  ],
+  [
+    "cxllide",
+    "liquid"
+  ],
+  [
+    "KRANEZ",
+    "Transcendent"
+  ],
+  [
+    "VØJ",
+    "Memory Reboot"
+  ],
+  [
+    "Syxy",
+    "blush"
+  ],
+  [
+    "vowl.",
+    "2000"
+  ],
+  [
+    "Nothing But Silence",
+    "MIND"
+  ],
+  [
+    "brkn",
+    "CEILINGS"
+  ],
+  [
+    "SAVAS",
+    "COWBELL CRUSADER"
+  ],
+  [
+    "2KE",
+    "SALTO!"
+  ],
+  [
+    "Adi T",
+    "TRAP HOUSE"
+  ],
+  [
+    "The Second Voice",
+    "LET ME BE"
+  ],
+  [
+    "Steadysoul",
+    "Tying My Shoes"
+  ],
+  [
+    "DJ Goja",
+    "Mi Chico"
+  ],
+  [
+    "Kato",
+    "Turn The Lights Off"
+  ],
+  [
+    "Black Eyed Peas",
+    "Rock That Body"
+  ],
+  [
+    "STELLA LEFTY",
+    "Boston"
+  ],
+  [
+    "Connie Francis",
+    "Pretty Little Baby"
+  ],
+  [
+    "Otherside",
+    "Cold Coffee"
+  ],
+  [
+    "Doechii",
+    "Anxiety"
+  ],
+  [
+    "Cole Lumpkin",
+    "Wreckage"
+  ],
+  [
+    "ASPEN",
+    "Bleed (feat. Emmy Adelle)"
+  ],
+  [
+    "H33RA",
+    "SHOOK"
+  ],
+  [
+    "Billie Eilish",
+    "BIRDS OF A FEATHER"
+  ],
+  [
+    "Los Padres",
+    "Miami"
+  ],
+  [
+    "Eryx Soul",
+    "My Type"
+  ],
+  [
+    "Sevdaliza",
+    "Alibi (with Pabllo Vittar & Yseult)"
+  ],
+  [
+    "MK",
+    "Dior (feat. Chrystal)"
+  ],
+  [
+    "Adam Jamar",
+    "Turn The Lights Off"
+  ],
+  [
+    "Adam Port",
+    "Move"
+  ],
+  [
+    "HUGEL",
+    "I Adore You (feat. Daecolm)"
+  ],
+  [
+    "Artemas",
+    "i like the way you kiss me"
+  ],
+  [
+    "Benson Boone",
+    "Beautiful Things"
+  ],
+  [
+    "Chad Post",
+    "Oceans"
+  ],
+  [
+    "Interpol",
+    "Rest My Chemistry"
+  ],
+  [
+    "Pimmer",
+    "Lorraine"
+  ],
+  [
+    "ANML Instinct",
+    "We Own The Night"
+  ],
+  [
+    "Calvin Fallo",
+    "Everybody Wanna Be In Love"
+  ],
+  [
+    "Jaxomy",
+    "Pedro"
+  ],
+  [
+    "Jack Harlow",
+    "Lovin On Me"
+  ],
+  [
+    "Ocean Alley",
+    "Confidence"
+  ],
+  [
+    "Doja Cat",
+    "Paint The Town Red"
+  ],
+  [
+    "Kenya Grace",
+    "Strangers"
+  ]
+];
+
+// ── Curated from year-end TikTok/viral charts & music press, 2020–2025 ──
+// Sources: TikTok Newsroom "Year on TikTok: Music" (2020) & "Top Songs of 2025",
+// Wikipedia "TikTok Billboard Top 50", BuzzFeed, Capital FM, Radio X, RouteNote.
+// Article/chart pages expose full lists (Spotify playlist pages only render ~30 rows),
+// so these fill the historical gap the 2026-era playlist scrape missed. Titles are the
+// canonical studio names; normalizeTrackKey() strips feat./remix/slowed noise at match time.
+const TIKTOK_SEED_CHARTS = [
+  // 2020
+  ['Jawsh 685', 'Laxed (Siren Beat)'],
+  ['Cardi B', 'WAP'],
+  ['Drake', 'Toosie Slide'],
+  ['DaBaby', 'ROCKSTAR'],
+  ['Doja Cat', 'Kiss Me More'],
+  ['Doja Cat', 'Boss Bitch'],
+  ['K CAMP', 'Lottery'],
+  ['Don Toliver', 'No Idea'],
+  ['Tate McRae', 'you broke me first'],
+  ['Natalie Taylor', 'Surrender'],
+  ['Curtis Roach', 'Bored in the House'],
+  ['Sada Baby', 'Whole Lotta Choppas'],
+  ['Popp Hunna', 'Adderall (Corvette Corvette)'],
+  ['Flo Milli', 'May I'],
+  ['347aidan', 'Dancing in My Room'],
+  ['Fousheé', 'Deep End'],
+  ['Tai Verdes', 'Stuck in the Middle'],
+  ['Cookiee Kawaii', 'Vibe (If I Back It Up)'],
+  ['Surf Mesa', 'ily (i love you baby)'],
+  ['Kreepa', 'Oh No'],
+  ['Jack Harlow', "What's Poppin"],
+  ['Beach Bunny', 'Prom Queen'],
+  ['SALES', 'Renee'],
+  ['Claire Rosinkranz', 'Backyard Boy'],
+  ['Billie Eilish', 'Therefore I Am'],
+  ['Melanie Martinez', 'Play Date'],
+  ['Sech', 'Relación'],
+  ['Dua Lipa', 'Levitating'],
+  // Resurfaced oldies (TikTok-driven revivals)
+  ['Fleetwood Mac', 'Dreams'],
+  ['Boney M.', 'Rasputin'],
+  ['Simple Plan', "I'm Just a Kid"],
+  ['Electric Light Orchestra', 'Mr. Blue Sky'],
+  ['La Roux', 'Bulletproof'],
+  ['Nelly Furtado', 'Promiscuous'],
+  ['Aly & AJ', 'Potential Breakup Song'],
+  ['J. Cole', 'No Role Modelz'],
+  ['WILLOW', 'Wait a Minute!'],
+  ['Natasha Bedingfield', 'Unwritten'],
+  ['The Killers', 'Mr. Brightside'],
+  ['Tears for Fears', 'Everybody Wants to Rule the World'],
+  ['Nirvana', 'Something in the Way'],
+  ['Arctic Monkeys', 'I Wanna Be Yours'],
+  ['Tom Odell', 'Another Love'],
+  ['Stromae', 'Alors On Danse'],
+  ['Paramore', 'Misery Business'],
+  // 2021
+  ['Olivia Rodrigo', 'good 4 u'],
+  ['Olivia Rodrigo', 'deja vu'],
+  ['Cardi B', 'Up'],
+  ['Erica Banks', 'Buss It'],
+  ['ElyOtto', 'SugarCrash!'],
+  ['Kali Uchis', 'telepatía'],
+  ['Busta Rhymes', 'Touch It'],
+  ['Topic', 'Breaking Me'],
+  ['Tiësto', 'The Business'],
+  ['Justin Bieber', 'Peaches'],
+  ['Lil Nas X', 'MONTERO (Call Me By Your Name)'],
+  ['Saweetie', 'Best Friend'],
+  ['The Backyardigans', 'Castaways'],
+  ['BTS', 'Butter'],
+  ['Bridgit Mendler', 'Ready or Not'],
+  ['Central Cee', 'Obsessed With You'],
+  ['PinkPantheress', 'Just for Me'],
+  ['A-Wall', 'Loverboy'],
+  ['Superfruit', 'GUY.exe'],
+  ['Doja Cat', 'Need to Know'],
+  ['THE ANXIETY', 'Meet Me at Our Spot'],
+  ['Måneskin', 'I WANNA BE YOUR SLAVE'],
+  ['Tion Wayne', 'Body'],
+  ['Coi Leray', 'TWINNEM'],
+  ['City Girls', 'Twerkulator'],
+  // 2022
+  ['Nicky Youre', 'Sunroof'],
+  ['Yung Lean', 'Ginseng Strip 2002'],
+  ['FelixThe1st', 'Own Brand Freestyle'],
+  ['Duke & Jones', 'Jiggle Jiggle'],
+  ['Taylor Swift', 'Anti-Hero'],
+  // 2023
+  ['Jack Harlow', 'Lovin On Me'],
+  // 2024
+  ['Mae Stephens', 'If We Ever Broke Up'],
+  ['Tinashe', 'Nasty'],
+  ['Sabrina Carpenter', 'Please Please Please'],
+  ['Chappell Roan', 'HOT TO GO!'],
+  ['Sexyy Red', 'SkeeYee'],
+  ['Lil Mabu', 'Mr. Take Ya Bitch'],
+  ['Cat Janice', 'Dance You Outta My Head'],
+  ['Lay Bankz', 'Tell Ur Girlfriend'],
+  ['Jordan Adetunji', 'Kehlani'],
+  ['GloRilla', 'Whatchu Kno About Me'],
+  ['Flo Milli', 'Never Lose Me'],
+  // 2025
+  ['KATSEYE', 'Gnarly'],
+  ['Kelis', 'Milkshake'],
+  ['Rihanna', "Breakin' Dishes"],
+  ['Radiohead', 'Let Down'],
+  ['Black Eyed Peas', 'Rock That Body'],
+  ['Clairo', 'Juna'],
+  ['Bad Bunny', 'DtMF'],
+];
+
+// ── Bulk catalog of viral / TikTok-charting songs, 2019–2026 (~500 entries) ──
+// Compiled from knowledge of viral TikTok tracks across the era, grounded by the chart/press
+// sources fetched for TIKTOK_SEED_CHARTS plus TikTok's 2024 year-end and current-2026 trending.
+// Heavy on mainstream hits (nearly all had TikTok moments) + viral-native sleepers, resurfaced
+// oldies, phonk/sped-up, K-pop, Latin & Afrobeats. Overlaps with the other arrays are fine —
+// TIKTOK_SEED_LIST is matched as a Set, so duplicates collapse automatically.
+const TIKTOK_SEED_BULK = [
+  // ── 2019–2020 ──
+  ['Lewis Capaldi', 'Someone You Loved'],
+  ['Lewis Capaldi', 'Before You Go'],
+  ['Trevor Daniel', 'Falling'],
+  ['Powfu', 'death bed (coffee for your head)'],
+  ['Conan Gray', 'Heather'],
+  ['Conan Gray', 'Maniac'],
+  ['Salem Ilese', 'Mad at Disney'],
+  ['Ritt Momney', 'Put Your Records On'],
+  ['Internet Money', 'Lemonade'],
+  ['Pop Smoke', 'What You Know Bout Love'],
+  ['Pop Smoke', 'For The Night'],
+  ['Pop Smoke', 'Dior'],
+  ['Lil Tjay', 'Calling My Phone'],
+  ['BTS', 'Dynamite'],
+  ['Regard', 'Ride It'],
+  ['Joji', 'Sanctuary'],
+  ['beabadoobee', 'Coffee'],
+  ['Dominic Fike', '3 Nights'],
+  ['Ashnikko', 'Daisy'],
+  ['Doja Cat', 'Streets'],
+  ['Doja Cat', 'Like That'],
+  ['Future', 'Life Is Good'],
+  ['Roddy Ricch', 'High Fashion'],
+  ['DaBaby', 'Suge'],
+  ['Lil Mosey', 'Blueberry Faygo'],
+  ['Surf Curse', 'Freaks'],
+  ['Mother Mother', 'Hayloft'],
+  ['Mother Mother', 'Verbatim'],
+  ['Cavetown', 'Devil Town'],
+  ['half alive', 'still feel.'],
+  ['Tai Verdes', 'A-O-K'],
+  ['Bo Burnham', 'Welcome to the Internet'],
+  ['StaySolidRocky', 'Party Girl'],
+  ['Y2K', 'Lalala'],
+  ['Audrey Mika', 'Y U Gotta Be Like That'],
+  ['Powfu', 'I Cant Change Your Mind'],
+  ['Tate McRae', 'r u ok'],
+  ['JP Saxe', "If the World Was Ending"],
+  ['Gabby Barrett', 'I Hope'],
+  ['Saint Motel', 'My Type'],
+  // ── 2021 ──
+  ['Olivia Rodrigo', 'brutal'],
+  ['Olivia Rodrigo', 'traitor'],
+  ['Olivia Rodrigo', 'favorite crime'],
+  ['Olivia Rodrigo', 'happier'],
+  ['Olivia Rodrigo', 'jealousy, jealousy'],
+  ['Dua Lipa', "Don't Start Now"],
+  ['Dua Lipa', 'Levitating'],
+  ['Dua Lipa', 'Love Again'],
+  ['The Weeknd', 'Blinding Lights'],
+  ['The Weeknd', 'Save Your Tears'],
+  ['Lil Nas X', 'INDUSTRY BABY'],
+  ['Lil Nas X', 'THATS WHAT I WANT'],
+  ['Doja Cat', 'Woman'],
+  ['Doja Cat', 'Get Into It (Yuh)'],
+  ['Adele', 'Easy On Me'],
+  ['Adele', 'Oh My God'],
+  ['Glass Animals', 'Heat Waves'],
+  ['CJ', 'Whoopty'],
+  ['Polo G', 'RAPSTAR'],
+  ['Lil Nas X', 'MONTERO (Call Me By Your Name)'],
+  ['Walker Hayes', 'Fancy Like'],
+  ['The Neighbourhood', 'Sweater Weather'],
+  ['Måneskin', 'Beggin'],
+  ['Måneskin', 'MAMMAMIA'],
+  ['Pooh Shiesty', 'Back In Blood'],
+  ['Tion Wayne', 'Body'],
+  ['Yung Bleu', "You're Mines Still"],
+  ['StarBoi3', 'Dick'],
+  ['Doja Cat', 'You Right'],
+  ['Giveon', 'Heartbreak Anniversary'],
+  ['Justin Bieber', 'Ghost'],
+  ['Sebastian Yatra', 'Tacones Rojos'],
+  ['ROSALÍA', 'La Fama'],
+  ['Aitch', 'Baby'],
+  ['ATB', 'Your Love (9PM)'],
+  ['Riton', 'Friday'],
+  ['Mooski', 'Track Star'],
+  ['Tai Verdes', 'Sheesh'],
+  ['Sufjan Stevens', 'Mystery of Love'],
+  ['Mac DeMarco', 'Heart to Heart'],
+  ['Steve Lacy', 'Dark Red'],
+  ['Cordae', 'Gifted'],
+  // ── 2022 ──
+  ['Steve Lacy', 'Bad Habit'],
+  ['Harry Styles', 'As It Was'],
+  ['Harry Styles', 'Late Night Talking'],
+  ['Harry Styles', 'Music for a Sushi Restaurant'],
+  ['Beyoncé', 'CUFF IT'],
+  ['Beyoncé', 'BREAK MY SOUL'],
+  ['Lizzo', 'About Damn Time'],
+  ['Bad Bunny', 'Me Porto Bonito'],
+  ['Bad Bunny', 'Tití Me Preguntó'],
+  ['Bad Bunny', 'Moscow Mule'],
+  ['Bad Bunny', 'Ojitos Lindos'],
+  ['Rosa Linn', 'SNAP'],
+  ['OMODA', 'Self Care'],
+  ['JID', 'Surround Sound'],
+  ['Future', 'WAIT FOR U'],
+  ['Jack Harlow', 'First Class'],
+  ['Kate Bush', 'Running Up That Hill (A Deal With God)'],
+  ['Metro Boomin', 'Creepin'],
+  ['SZA', 'Shirt'],
+  ['Sam Smith', 'Unholy'],
+  ['Charlie Puth', 'Light Switch'],
+  ['Charlie Puth', 'Left and Right'],
+  ['Joji', 'Glimpse of Us'],
+  ['Muni Long', 'Hrs and Hrs'],
+  ['Future', 'Puffin on Zootiez'],
+  ['Gayle', 'abcdefu'],
+  ['Em Beihold', 'Numb Little Bug'],
+  ['Stephen Sanchez', 'Until I Found You'],
+  ['Carly Rae Jepsen', 'Run Away With Me'],
+  ['Adele', 'Easy On Me'],
+  ['Encanto Cast', 'Surface Pressure'],
+  ['Lin-Manuel Miranda', 'We Dont Talk About Bruno'],
+  ['Bizarrap', 'Quevedo: Bzrp Music Sessions, Vol. 52'],
+  ['Manuel Turizo', 'La Bachata'],
+  ['ROSALÍA', 'DESPECHÁ'],
+  ['Chris Brown', 'Under the Influence'],
+  ['Beyoncé', 'ALIEN SUPERSTAR'],
+  ['PinkPantheress', 'Just for Me'],
+  ['Doechii', 'Persuasive'],
+  ['Central Cee', 'Doja'],
+  ['Aitch', "1989"],
+  ['Yot Club', 'YKWIM?'],
+  ['Vance Joy', 'Riptide'],
+  // ── 2023 ──
+  ['Miley Cyrus', 'Flowers'],
+  ['SZA', 'Kill Bill'],
+  ['SZA', 'Snooze'],
+  ['SZA', 'Good Days'],
+  ['Rema', 'Calm Down'],
+  ['Taylor Swift', 'Cruel Summer'],
+  ['Taylor Swift', 'Anti-Hero'],
+  ['Taylor Swift', 'Lavender Haze'],
+  ['Taylor Swift', 'Karma'],
+  ['Taylor Swift', 'August'],
+  ['Taylor Swift', 'cardigan'],
+  ['Taylor Swift', 'Is It Over Now? (Taylors Version)'],
+  ['PinkPantheress', "Boys a liar Pt. 2"],
+  ['Doja Cat', 'Paint The Town Red'],
+  ['Doja Cat', 'Agora Hills'],
+  ['Tate McRae', 'greedy'],
+  ['Olivia Rodrigo', 'vampire'],
+  ['Olivia Rodrigo', 'get him back!'],
+  ['Olivia Rodrigo', 'bad idea right?'],
+  ['Jung Kook', 'Seven'],
+  ['Jung Kook', '3D'],
+  ['Jung Kook', 'Standing Next to You'],
+  ['Dave', 'Sprinter'],
+  ['Lil Uzi Vert', 'Just Wanna Rock'],
+  ['Gunna', 'fukumean'],
+  ['Doja Cat', 'Demons'],
+  ['Yng Lvcas', 'La Bebe'],
+  ['Peso Pluma', 'Ella Baila Sola'],
+  ['Peso Pluma', 'LADY GAGA'],
+  ['Peso Pluma', 'Bellakeo'],
+  ['FIFTY FIFTY', 'Cupid'],
+  ['NewJeans', 'Super Shy'],
+  ['NewJeans', 'OMG'],
+  ['NewJeans', 'Ditto'],
+  ['NewJeans', 'Hype Boy'],
+  ['Bnxn', 'Gwagwalada'],
+  ['Libianca', 'People'],
+  ['Tom Odell', 'Another Love'],
+  ['David Kushner', 'Daylight'],
+  ['Mitski', 'My Love Mine All Mine'],
+  ['Hozier', 'Too Sweet'],
+  ['Hozier', 'Eat Your Young'],
+  ['Noah Kahan', 'Stick Season'],
+  ['Noah Kahan', 'Dial Drunk'],
+  ['Zach Bryan', 'Something in the Orange'],
+  ['Zach Bryan', 'I Remember Everything'],
+  ['Oliver Anthony', 'Rich Men North of Richmond'],
+  ['Jain', 'Makeba'],
+  ['Lana Del Rey', 'Say Yes To Heaven'],
+  ['d4vd', 'Here With Me'],
+  ['d4vd', 'Romantic Homicide'],
+  ['Troye Sivan', 'Rush'],
+  ['Troye Sivan', 'Got Me Started'],
+  ['Doja Cat', 'Attention'],
+  ['Maria Becerra', 'CORAZÓN VACÍO'],
+  ['Kaliii', 'Area Codes'],
+  ['Ice Spice', 'In Ha Mood'],
+  ['Ice Spice', 'Deli'],
+  ['Coi Leray', 'Players'],
+  ['Eslabon Armado', 'Ella Baila Sola'],
+  ['Bebe Rexha', "I'm Good (Blue)"],
+  // ── 2024 ──
+  ['Sabrina Carpenter', 'Espresso'],
+  ['Sabrina Carpenter', 'Please Please Please'],
+  ['Sabrina Carpenter', 'Taste'],
+  ['Sabrina Carpenter', 'Feather'],
+  ['Sabrina Carpenter', 'Bed Chem'],
+  ['Sabrina Carpenter', 'Nonsense'],
+  ['Chappell Roan', 'Good Luck, Babe!'],
+  ['Chappell Roan', 'HOT TO GO!'],
+  ['Chappell Roan', 'Pink Pony Club'],
+  ['Chappell Roan', 'Red Wine Supernova'],
+  ['Chappell Roan', 'Casual'],
+  ['Kendrick Lamar', 'Not Like Us'],
+  ['Kendrick Lamar', 'squabble up'],
+  ['Kendrick Lamar', 'tv off'],
+  ['Billie Eilish', 'BIRDS OF A FEATHER'],
+  ['Billie Eilish', 'LUNCH'],
+  ['Billie Eilish', 'CHIHIRO'],
+  ['Billie Eilish', 'WILDFLOWER'],
+  ['Lady Gaga', 'Die With A Smile'],
+  ['Tommy Richman', 'MILLION DOLLAR BABY'],
+  ['Shaboozey', 'A Bar Song (Tipsy)'],
+  ['Benson Boone', 'Beautiful Things'],
+  ['Teddy Swims', 'Lose Control'],
+  ['Hozier', 'Too Sweet'],
+  ['Gracie Abrams', 'Close To You'],
+  ['Gracie Abrams', "That's So True"],
+  ['Gracie Abrams', 'I Love You, Im Sorry'],
+  ['FloyyMenor', 'Gata Only'],
+  ['Jaxomy', 'Pedro'],
+  ['Sevdaliza', 'Alibi'],
+  ['Artemas', 'i like the way you kiss me'],
+  ['Xavi', 'La Diabla'],
+  ['Xavi', 'La Víctima'],
+  ['Tinashe', 'Nasty'],
+  ['Mae Stephens', 'If We Ever Broke Up'],
+  ['Djo', 'End of Beginning'],
+  ['Cat Janice', 'Dance You Outta My Head'],
+  ['Lay Bankz', 'Tell Ur Girlfriend'],
+  ['Lay Bankz', 'na na na'],
+  ['Jordan Adetunji', 'Kehlani'],
+  ['GloRilla', 'Yeah Glo!'],
+  ['GloRilla', 'Whatchu Kno About Me'],
+  ['GloRilla', 'TGIF'],
+  ['Flo Milli', 'Never Lose Me'],
+  ['Sexyy Red', 'Get It Sexyy'],
+  ['Sexyy Red', 'SkeeYee'],
+  ['Future', 'Like That'],
+  ['Magdalena Bay', 'Image'],
+  ['Ariana Grande', "we can't be friends (wait for your love)"],
+  ['Ariana Grande', 'yes, and?'],
+  ['The Marías', 'Hush'],
+  ['Bryson Tiller', 'Whatever She Wants'],
+  ['Tyla', 'Water'],
+  ['Tyla', 'Jump'],
+  ['Cassö', 'Prada'],
+  ['Dasha', 'Austin'],
+  ['Myles Smith', 'Stargazing'],
+  ['Lola Young', 'Messy'],
+  ['Role Model', 'Sally, When the Wine Runs Out'],
+  ['Future', 'WTFYM'],
+  ['Kendrick Lamar', 'luther'],
+  // ── 2025 ──
+  ['sombr', 'back to friends'],
+  ['sombr', 'undressed'],
+  ['Alex Warren', 'Ordinary'],
+  ['Alex Warren', 'Bloodline'],
+  ['HUNTR/X', 'Golden'],
+  ['Saja Boys', 'Soda Pop'],
+  ['Rumi', 'Golden'],
+  ['Doechii', 'Anxiety'],
+  ['Connie Francis', 'Pretty Little Baby'],
+  ['KATSEYE', 'Gnarly'],
+  ['KATSEYE', 'Gabriela'],
+  ['Kelis', 'Milkshake'],
+  ['Lorde', 'What Was That'],
+  ['Lorde', 'Green Light'],
+  ['Olivia Dean', 'Man I Need'],
+  ['Olivia Dean', 'Nice to Each Other'],
+  ['Ravyn Lenae', 'Love Me Not'],
+  ['Addison Rae', 'Diet Pepsi'],
+  ['Addison Rae', 'Headphones On'],
+  ['Tate McRae', 'Sports car'],
+  ['Tate McRae', "It's ok I'm ok"],
+  ['Gigi Perez', 'Sailor Song'],
+  ['Rosé', 'APT.'],
+  ['Lady Gaga', 'Abracadabra'],
+  ['Lady Gaga', 'Disease'],
+  ['The Weeknd', 'Timeless'],
+  ['Playboi Carti', 'EVILJ0RDAN'],
+  ['Bad Bunny', 'DtMF'],
+  ['Bad Bunny', 'BAILE INoLVIDABLE'],
+  ['Bad Bunny', 'NUEVAYoL'],
+  ['Morgan Wallen', "I'm The Problem"],
+  ['Morgan Wallen', 'Just In Case'],
+  ['Marías', 'Back to Me'],
+  ['Mariah The Scientist', 'Burning Blue'],
+  ['Leon Thomas', 'MUTT'],
+  ['PARTYNEXTDOOR', 'NOKIA'],
+  ['Drake', 'NOKIA'],
+  ['Wisp', 'Your Face'],
+  ['JADE', 'Angel of My Dreams'],
+  ['Jennie', 'like JENNIE'],
+  ['Lisa', 'New Woman'],
+  ['ROSÉ', 'number one girl'],
+  ['Clairo', 'Juna'],
+  ['Tyler, The Creator', 'Sticky'],
+  ['Doja Cat', 'Jealous Type'],
+  ['Sabrina Carpenter', 'Manchild'],
+  ['Ed Sheeran', 'Sapphire'],
+  ['Benson Boone', 'Mystical Magical'],
+  ['Teddy Swims', 'Are You Even Real'],
+  ['Selena Gomez', 'Ojos Tristes'],
+  // ── 2026 (current) ──
+  ['Keke Palmer', 'Standards'],
+  ['The Heavy', 'How You Like Me Now'],
+  ['Nyck Caution', 'PRESSURE!'],
+  ['Meyy', 'Pretty'],
+  // ── Resurfaced oldies (TikTok revivals) ──
+  ['Fleetwood Mac', 'Dreams'],
+  ['Mariah Carey', 'All I Want for Christmas Is You'],
+  ['Wham!', 'Last Christmas'],
+  ['a-ha', 'Take On Me'],
+  ['Frankie Valli', "Can't Take My Eyes Off You"],
+  ['Bobby Caldwell', "What You Won't Do for Love"],
+  ['Toby Fox', 'Megalovania'],
+  ['Doja Cat', 'Mooo!'],
+  ['Corpse', 'E-GIRLS ARE RUINING MY LIFE!'],
+  ['The Cranberries', 'Dreams'],
+  ['Tears for Fears', 'Everybody Wants to Rule the World'],
+  ['The Killers', 'Mr. Brightside'],
+  ['Arctic Monkeys', '505'],
+  ['Arctic Monkeys', 'I Wanna Be Yours'],
+  ['Arctic Monkeys', 'Why’d You Only Call Me When You’re High?'],
+  ['The Smiths', 'There Is a Light That Never Goes Out'],
+  ['Hall & Oates', 'You Make My Dreams'],
+  ['Aha', 'Take On Me'],
+  ['Earth, Wind & Fire', 'September'],
+  ['ABBA', 'Gimme! Gimme! Gimme!'],
+  ['George Michael', 'Careless Whisper'],
+  ['Survivor', 'Eye of the Tiger'],
+  ['Modjo', 'Lady (Hear Me Tonight)'],
+  ['Corinne Bailey Rae', 'Put Your Records On'],
+  ['Sixpence None the Richer', 'Kiss Me'],
+  ['The Cure', 'Friday Im in Love'],
+  ['Edwyn Collins', 'A Girl Like You'],
+  ['Britney Spears', 'Toxic'],
+  ['Lady Gaga', 'Bloody Mary'],
+  ['Rihanna', "Breakin' Dishes"],
+  ['Rihanna', 'Lift Me Up'],
+  ['Sia', 'Unstoppable'],
+  ['Yeah Yeah Yeahs', 'Heads Will Roll'],
+  ['MGMT', 'Little Dark Age'],
+  ['Radiohead', 'Let Down'],
+  ['Mitski', 'Washing Machine Heart'],
+  ['Frank Ocean', 'Pink + White'],
+  ['Steve Lacy', 'Dark Red'],
+  ['Lana Del Rey', 'Young and Beautiful'],
+  ['Cigarettes After Sex', 'Apocalypse'],
+  ['Adriana Caselotti', 'Some Day My Prince Will Come'],
+  // ── Phonk / sped-up / electronic (big on TikTok) ──
+  ['Mareux', 'The Perfect Girl'],
+  ['Hensonn', 'Sahara'],
+  ['Mr.Kitty', 'After Dark'],
+  ['DVRST', 'Close Eyes'],
+  ['VØJ', 'Memory Reboot'],
+  ['MoonDeity', 'NEON BLADE'],
+  ['MoonDeity', 'STEP ON THE BEAT'],
+  ['Eternxlkz', 'SLAY!'],
+  ['KORDHELL', 'Murder In My Mind'],
+  ['Kordhell', 'WHAT YOU WANT'],
+  ['PlayThatBoiZay', 'Self Destruct'],
+  ['Ghostface Playa', 'Why Not'],
+  ['Akamatsu', 'Anxiety'],
+  ['LXST CXNTURY', 'Ghoul'],
+  ['Scarlxrd', 'Heart Attack'],
+  ['INTERWORLD', 'METAMORPHOSIS'],
+  ['pyrokinesis', 'Mockingbird'],
+  ['SXMPRA', 'COWBELL WARRIOR!'],
+  ['Sxmpra', 'Take Off Coat'],
+  ['Phonk Killer', 'Brazilian Phonk'],
+  ['Oklou', 'Harvest Sky'],
+  ['Aphex Twin', 'Avril 14th'],
+  ['Boris Brejcha', 'Gravity'],
+  ['Fred again..', 'Delete Forever'],
+  ['Fred again..', 'Rumble'],
+  ['ISOxo', 'darkside'],
+  ['ericdoa', 'sad4whattt'],
+  ['glaive', 'astrid'],
+  ['Jane Remover', 'Your Clothes'],
+  ['underscores', 'Locals (Girls like us)'],
+  // ── K-pop ──
+  ['BLACKPINK', 'Pink Venom'],
+  ['BLACKPINK', 'Shut Down'],
+  ['BLACKPINK', 'How You Like That'],
+  ['BTS', 'Butter'],
+  ['Stray Kids', 'God’s Menu'],
+  ['Stray Kids', 'S-Class'],
+  ['Stray Kids', 'LALALALA'],
+  ['LE SSERAFIM', 'ANTIFRAGILE'],
+  ['LE SSERAFIM', 'Perfect Night'],
+  ['LE SSERAFIM', 'EASY'],
+  ['ITZY', 'WANNABE'],
+  ['ITZY', 'LOCO'],
+  ['aespa', 'Spicy'],
+  ['aespa', 'Supernova'],
+  ['aespa', 'Drama'],
+  ['IVE', 'I AM'],
+  ['IVE', 'LOVE DIVE'],
+  ['IVE', 'After LIKE'],
+  ['(G)I-DLE', 'TOMBOY'],
+  ['(G)I-DLE', 'Queencard'],
+  ['TWICE', 'The Feels'],
+  ['TWICE', 'SET ME FREE'],
+  ['SEVENTEEN', 'Super'],
+  ['ENHYPEN', 'Bite Me'],
+  ['TXT', 'Sugar Rush Ride'],
+  ['ILLIT', 'Magnetic'],
+  ['RIIZE', 'Get A Guitar'],
+  ['NewJeans', 'Super Shy'],
+  ['NMIXX', 'Love Me Like This'],
+  // ── Latin & Afrobeats ──
+  ['Bad Bunny', 'Yo Perreo Sola'],
+  ['Bad Bunny', 'Dakiti'],
+  ['Bad Bunny', 'WHERE SHE GOES'],
+  ['KAROL G', 'TQG'],
+  ['KAROL G', 'PROVENZA'],
+  ['KAROL G', 'MI EX TENÍA RAZÓN'],
+  ['Shakira', 'Shakira: Bzrp Music Sessions, Vol. 53'],
+  ['Shakira', 'TQG'],
+  ['Feid', 'FERXXO 100'],
+  ['Feid', 'CLASSY 101'],
+  ['Rauw Alejandro', 'Todo de Ti'],
+  ['Quevedo', 'Columbia'],
+  ['Myke Towers', 'LALA'],
+  ['Peso Pluma', 'PRC'],
+  ['Junior H', 'Fin de Semana'],
+  ['Natanael Cano', 'AMG'],
+  ['Fuerza Regida', 'TQM'],
+  ['Grupo Frontera', 'un x100to'],
+  ['Bizarrap', 'Shakira: Bzrp Music Sessions, Vol. 53'],
+  ['CKay', 'Love Nwantiti (ah ah ah)'],
+  ['Burna Boy', 'Last Last'],
+  ['Asake', 'Lonely At The Top'],
+  ['Rema', 'Calm Down'],
+  ['Ayra Starr', 'Rush'],
+  ['Tyla', 'Water'],
+  ['Tems', 'Free Mind'],
+  ['Wizkid', 'Essence'],
+  ['Davido', 'Unavailable'],
+  ['Omah Lay', 'soso'],
+  ['Joeboy', 'Sip (Alcohol)'],
+  ['Pheelz', 'Finesse'],
+  ['Oxlade', 'KU LO SA'],
+  ['Chris Brown', 'Sensational'],
+];
+
+// ── Short-form viral canon: TikTok + Instagram Reels + YouTube Shorts, 2020+ ──
+// Organized by scene rather than year. Grounded by Reels/Shorts/sped-up/phonk sources
+// (Preview, Top40Weekly, Wikipedia Phonk, metricool, Dash Social) + knowledge of the canon.
+// Generous net by design; overlaps collapse in the TIKTOK_SEED_LIST Set.
+const TIKTOK_SEED_SHORTFORM = [
+  // ── Pop / mainstream Reels staples ──
+  ['Post Malone', 'Circles'],
+  ['Post Malone', 'Sunflower'],
+  ['Post Malone', 'Better Now'],
+  ['Post Malone', 'I Like You (A Happier Song)'],
+  ['Post Malone', 'Chemical'],
+  ['The Weeknd', 'Blinding Lights'],
+  ['The Weeknd', 'Die For You'],
+  ['The Weeknd', 'Starboy'],
+  ['The Weeknd', 'Often'],
+  ['The Weeknd', 'Call Out My Name'],
+  ['The Weeknd', 'Popular'],
+  ['Dua Lipa', "Don't Start Now"],
+  ['Dua Lipa', 'Houdini'],
+  ['Dua Lipa', 'Training Season'],
+  ['Dua Lipa', 'Dance The Night'],
+  ['Dua Lipa', 'IDGAF'],
+  ['Harry Styles', 'Watermelon Sugar'],
+  ['Harry Styles', 'Adore You'],
+  ['Harry Styles', 'Sign of the Times'],
+  ['Harry Styles', 'Falling'],
+  ['Olivia Rodrigo', 'all-american bitch'],
+  ['Olivia Rodrigo', 'obsessed'],
+  ['Olivia Rodrigo', 'so american'],
+  ['Taylor Swift', 'Blank Space'],
+  ['Taylor Swift', 'Style'],
+  ['Taylor Swift', 'Shake It Off'],
+  ['Taylor Swift', 'willow'],
+  ['Taylor Swift', 'Bejeweled'],
+  ['Taylor Swift', 'Fortnight'],
+  ['Taylor Swift', 'Down Bad'],
+  ['Taylor Swift', 'I Can Do It With a Broken Heart'],
+  ['Taylor Swift', 'The Fate of Ophelia'],
+  ['Billie Eilish', 'bad guy'],
+  ['Billie Eilish', 'lovely'],
+  ['Billie Eilish', 'ocean eyes'],
+  ['Billie Eilish', 'Happier Than Ever'],
+  ['Billie Eilish', 'TV'],
+  ['Billie Eilish', 'What Was I Made For?'],
+  ['Billie Eilish', 'everything i wanted'],
+  ['Ariana Grande', '7 rings'],
+  ['Ariana Grande', 'positions'],
+  ['Ariana Grande', 'thank u, next'],
+  ['Ariana Grande', '34+35'],
+  ['Ariana Grande', 'the boy is mine'],
+  ['Ariana Grande', 'yes, and?'],
+  ['SZA', 'Good Days'],
+  ['SZA', 'Snooze'],
+  ['SZA', 'Saturn'],
+  ['SZA', 'Nobody Gets Me'],
+  ['SZA', 'The Weekend'],
+  ['Lana Del Rey', 'Summertime Sadness'],
+  ['Lana Del Rey', 'Young and Beautiful'],
+  ['Lana Del Rey', 'Video Games'],
+  ['Lana Del Rey', 'West Coast'],
+  ['Lana Del Rey', 'Cinnamon Girl'],
+  ['Lana Del Rey', 'Born to Die'],
+  ['Miley Cyrus', 'Used to Be Young'],
+  ['Miley Cyrus', 'Angels Like You'],
+  ['Miley Cyrus', 'Midnight Sky'],
+  ['Miley Cyrus', 'Party in the U.S.A.'],
+  ['Silk Sonic', 'Leave the Door Open'],
+  ['Bruno Mars', "That's What I Like"],
+  ['Bruno Mars', '24K Magic'],
+  ['Bruno Mars', 'Locked Out of Heaven'],
+  ['Mark Ronson', 'Uptown Funk'],
+  ['Justin Bieber', 'Ghost'],
+  ['Justin Bieber', 'Love Yourself'],
+  ['Justin Bieber', 'Sorry'],
+  ['Justin Bieber', 'Intentions'],
+  ['Justin Bieber', 'Holy'],
+  ['Charlie Puth', 'Light Switch'],
+  ['Charlie Puth', 'Left and Right'],
+  ['Charlie Puth', 'Attention'],
+  ['Shawn Mendes', 'Señorita'],
+  ['Shawn Mendes', "There's Nothing Holdin' Me Back"],
+  ['Camila Cabello', 'Havana'],
+  ['OneRepublic', "I Ain't Worried"],
+  ['OneRepublic', 'Counting Stars'],
+  ['Imagine Dragons', 'Believer'],
+  ['Imagine Dragons', 'Enemy'],
+  ['Imagine Dragons', 'Bones'],
+  ['Imagine Dragons', 'Thunder'],
+  ['Coldplay', 'Yellow'],
+  ['Coldplay', 'Viva La Vida'],
+  ['Coldplay', 'Something Just Like This'],
+  ['Maroon 5', 'Memories'],
+  ['Maroon 5', 'Sugar'],
+  ['Ed Sheeran', 'Shape of You'],
+  ['Ed Sheeran', 'Perfect'],
+  ['Ed Sheeran', 'Shivers'],
+  ['Ed Sheeran', 'Bad Habits'],
+  ['Ed Sheeran', 'Photograph'],
+  ['Bebe Rexha', "I'm Good (Blue)"],
+  // ── Indie / bedroom pop / aesthetic ──
+  ['Cigarettes After Sex', 'Apocalypse'],
+  ['Cigarettes After Sex', 'K.'],
+  ['Cigarettes After Sex', 'Sweet'],
+  ['Clairo', 'Pretty Girl'],
+  ['Clairo', 'Bags'],
+  ['Clairo', 'Sofia'],
+  ['Rex Orange County', 'Best Friend'],
+  ['Rex Orange County', 'Loving Is Easy'],
+  ['Rex Orange County', 'Sunflower'],
+  ['boy pablo', 'Everytime'],
+  ['Cuco', 'Lo Que Siento'],
+  ['Wallows', 'Are You Bored Yet?'],
+  ['Wallows', 'Pictures of Girls'],
+  ['Still Woozy', 'Goodie Bag'],
+  ['Dayglow', 'Can I Call You Tonight?'],
+  ['Current Joys', 'Kids'],
+  ['Mac DeMarco', 'Chamber of Reflection'],
+  ['Mac DeMarco', 'My Kind of Woman'],
+  ['The Marías', 'Hush'],
+  ['The Marías', 'Cariño'],
+  ['Beach House', 'Space Song'],
+  ['Men I Trust', 'Show Me How'],
+  ['TV Girl', 'Lovers Rock'],
+  ['TV Girl', 'Blue Hair'],
+  ['Mitski', 'Washing Machine Heart'],
+  ['Mitski', 'Nobody'],
+  ['Mitski', 'First Love / Late Spring'],
+  ['Mitski', 'I Bet on Losing Dogs'],
+  ['Sufjan Stevens', 'Mystery of Love'],
+  ['Phoebe Bridgers', 'Motion Sickness'],
+  ['Lizzy McAlpine', 'ceilings'],
+  ['Faye Webster', 'Kingston'],
+  ['Ethel Cain', 'American Teenager'],
+  ['Alex G', 'Treehouse'],
+  ['The Neighbourhood', 'Daddy Issues'],
+  ['The Neighbourhood', 'Softcore'],
+  ['girl in red', 'we fell in love in october'],
+  ['girl in red', 'i wanna be your girlfriend'],
+  ['beabadoobee', 'the perfect pair'],
+  ['beabadoobee', 'Glue Song'],
+  ['Laufey', 'From the Start'],
+  ['Laufey', 'Valentine'],
+  ['Suki Waterhouse', 'Good Looking'],
+  ['The Backseat Lovers', 'Kilby Girl'],
+  ['Briston Maroney', "Freakin' Out on the Interstate"],
+  ['Steve Lacy', 'Dark Red'],
+  ['Frank Ocean', 'Pink + White'],
+  ['Frank Ocean', 'Thinkin Bout You'],
+  ['Frank Ocean', 'Lost'],
+  ['Daniel Caesar', 'Best Part'],
+  ['Daniel Caesar', 'Get You'],
+  // ── Sped-up / slowed canon ──
+  ['Cafuné', 'Tek It'],
+  ['The Walters', 'I Love You So'],
+  ['Studio Killers', 'Jenny'],
+  ['AWOLNATION', 'Sail'],
+  ['Eurythmics', 'Sweet Dreams (Are Made of This)'],
+  ['Melanie Martinez', 'Pacify Her'],
+  ['A Boogie Wit da Hoodie', 'Drowning'],
+  ['Tove Lo', 'Habits (Stay High)'],
+  ['Phantogram', 'Black Out Days'],
+  ['Edith Whiskers', 'Home'],
+  ['RealestK', 'WFM'],
+  ['The Paper Kites', 'Bloom'],
+  ['Birdy', 'Wings'],
+  ['Françoise Hardy', "Le temps de l'amour"],
+  ['Cassö', 'Prada'],
+  ['Lyn Lapid', 'Producer Man'],
+  ['Lewis Capaldi', 'Pointless'],
+  // ── Phonk / drift / Brazilian ──
+  ['KORDHELL', 'Murder In My Mind'],
+  ['KORDHELL', 'WHAT YOU WANT'],
+  ['INTERWORLD', 'METAMORPHOSIS'],
+  ['DXRK', 'RAVE'],
+  ['Kaito Shoma', 'Scary Garry'],
+  ['Ghostface Playa', 'Why Not'],
+  ['Ghostface Playa', 'Stop Playing'],
+  ['Freddie Dredd', 'Cha Cha'],
+  ['Freddie Dredd', 'Limbo'],
+  ['MoonDeity', 'STEP ON THE BEAT'],
+  ['SXMPRA', 'COWBELL WARRIOR!'],
+  ['SXMPRA', 'Take Off Coat'],
+  ['LXST CXNTURY', 'Ghoul'],
+  ['pyrokinesis', 'Mockingbird'],
+  ['Scarlxrd', 'Heart Attack'],
+  ['PlayThatBoiZay', 'Self Destruct'],
+  ['BellyJay', 'Montagem Hikari'],
+  ['Anitta', 'Envolver'],
+  ['Anitta', 'Funk Rave'],
+  // ── Gym / hype / motivation / sigma edits ──
+  ['NEFFEX', 'Cold'],
+  ['NEFFEX', 'Fight Back'],
+  ['NEFFEX', 'Careless'],
+  ['NEFFEX', 'Numb'],
+  ['The White Stripes', 'Seven Nation Army'],
+  ['Kanye West', 'Black Skinhead'],
+  ['Kanye West', 'POWER'],
+  ['Kanye West', "Can't Tell Me Nothing"],
+  ['Kanye West', 'Praise God'],
+  ['Travis Scott', 'goosebumps'],
+  ['Travis Scott', 'SICKO MODE'],
+  ['Travis Scott', 'HIGHEST IN THE ROOM'],
+  ['Future', 'Mask Off'],
+  ['Metro Boomin', 'Superhero (Heroes & Villains)'],
+  ['Eminem', "'Till I Collapse"],
+  ['Eminem', 'Lose Yourself'],
+  ['Eminem', 'Godzilla'],
+  ['Eminem', 'Mockingbird'],
+  ['Eminem', 'Without Me'],
+  ['Linkin Park', 'In the End'],
+  ['Linkin Park', 'Numb'],
+  ['Linkin Park', 'Faint'],
+  ['TheFatRat', 'Unity'],
+  ['Alan Walker', 'Faded'],
+  ['Alan Walker', 'The Spectre'],
+  // ── Rage / underground / plugg ──
+  ['Playboi Carti', 'Magnolia'],
+  ['Playboi Carti', 'Sky'],
+  ['Playboi Carti', 'Stop Breathing'],
+  ['Playboi Carti', 'EVILJ0RDAN'],
+  ['Yeat', 'Rich Minion'],
+  ['Yeat', 'Money So Big'],
+  ['Yeat', 'Talk'],
+  ['Ken Carson', 'Singapore'],
+  ['Ken Carson', 'Overseas'],
+  ['Destroy Lonely', 'if looks could kill'],
+  ['SoFaygo', 'Knock Knock'],
+  ['Lil Uzi Vert', 'XO Tour Llif3'],
+  ['Trippie Redd', 'Miss the Rage'],
+  // ── UK / drill / rap ──
+  ['Central Cee', 'Sprinter'],
+  ['Central Cee', 'LET GO'],
+  ['Central Cee', 'BAND4BAND'],
+  ['ArrDee', 'Flowers (Say My Name)'],
+  ['Aitch', 'Baby'],
+  ['Dave', 'Sprinter'],
+  ['Headie One', 'Princess Cuts'],
+  // ── R&B / slowed ──
+  ['Brent Faiyaz', 'Dead Man Walking'],
+  ['Brent Faiyaz', 'Wasting Time'],
+  ['Summer Walker', 'Girls Need Love'],
+  ['PARTYNEXTDOOR', 'Come and See Me'],
+  ['Bryson Tiller', 'Exchange'],
+  ['Giveon', 'Heartbreak Anniversary'],
+  ['Snoh Aalegra', 'I Want You Around'],
+  ['Drake', 'Marvins Room'],
+  ['Kehlani', 'After Hours'],
+  ['Jhené Aiko', 'B.S.'],
+  // ── Hyperpop ──
+  ['100 gecs', 'money machine'],
+  ['Charli XCX', 'Vroom Vroom'],
+  ['Charli XCX', '360'],
+  ['Charli XCX', 'Apple'],
+  ['Charli XCX', 'Von dutch'],
+  ['glaive', 'astrid'],
+  ['ericdoa', 'sad4whattt'],
+  ['midwxst', 'Trying'],
+  ['Jane Remover', 'Your Clothes'],
+  ['underscores', 'Locals (Girls like us)'],
+  ['2hollis', 'trauma'],
+  // ── K-pop (deeper) ──
+  ['BTS', 'Boy With Luv'],
+  ['BTS', 'DNA'],
+  ['BTS', 'Fake Love'],
+  ['BTS', 'Permission to Dance'],
+  ['BLACKPINK', 'Kill This Love'],
+  ['BLACKPINK', 'DDU-DU DDU-DU'],
+  ['BLACKPINK', 'Lovesick Girls'],
+  ['Jimin', 'Like Crazy'],
+  ['LISA', 'MONEY'],
+  ['LISA', 'LALISA'],
+  ['ROSÉ', 'On The Ground'],
+  ['Stray Kids', 'MANIAC'],
+  ['Stray Kids', 'CASE 143'],
+  ['TWICE', "I CAN'T STOP ME"],
+  ['TWICE', 'FANCY'],
+  ['ITZY', 'DALLA DALLA'],
+  ['ITZY', 'SNEAKERS'],
+  ['aespa', 'Next Level'],
+  ['aespa', 'Savage'],
+  ['aespa', 'Whiplash'],
+  ['IVE', 'Kitsch'],
+  ['IVE', 'Baddie'],
+  ['NewJeans', 'Attention'],
+  ['NewJeans', 'Cookie'],
+  ['NewJeans', 'ETA'],
+  ['(G)I-DLE', 'Nxde'],
+  ['(G)I-DLE', 'Super Lady'],
+  ['LE SSERAFIM', 'FEARLESS'],
+  ['LE SSERAFIM', 'UNFORGIVEN'],
+  ['LE SSERAFIM', 'Smart'],
+  ['RIIZE', 'Boom Boom Bass'],
+  ['BABYMONSTER', 'SHEESH'],
+  ['TXT', 'Sugar Rush Ride'],
+  ['SEVENTEEN', 'HOT'],
+  // ── Latin / reggaeton / corridos ──
+  ['Bad Bunny', 'Dakiti'],
+  ['Bad Bunny', 'Me Porto Bonito'],
+  ['Bad Bunny', 'Monaco'],
+  ['KAROL G', 'Bichota'],
+  ['KAROL G', 'PROVENZA'],
+  ['KAROL G', 'TUSA'],
+  ['Rauw Alejandro', 'Todo de Ti'],
+  ['Rauw Alejandro', 'Punto 40'],
+  ['Feid', 'CLASSY 101'],
+  ['Feid', 'Normal'],
+  ['Peso Pluma', 'La Patrulla'],
+  ['Peso Pluma', 'Rosa Pastel'],
+  ['Fuerza Regida', 'Bebe Dame'],
+  ['Grupo Frontera', 'El Amor de Su Vida'],
+  ['Quevedo', 'Columbia'],
+  ['Young Miko', 'Lisa'],
+  ['Daddy Yankee', 'Gasolina'],
+  ['Luis Fonsi', 'Despacito'],
+  ['J Balvin', 'Mi Gente'],
+  ['Manuel Turizo', 'La Bachata'],
+  // ── Afrobeats / amapiano ──
+  ['Burna Boy', 'Last Last'],
+  ['Burna Boy', 'City Boys'],
+  ['Wizkid', 'Essence'],
+  ['Asake', 'Lonely At The Top'],
+  ['Asake', 'Sungba'],
+  ['Ayra Starr', 'Rush'],
+  ['Ayra Starr', 'Commas'],
+  ['Tems', 'Free Mind'],
+  ['Tems', 'Love Me JeJe'],
+  ['Davido', 'Unavailable'],
+  ['Davido', 'Fall'],
+  ['Omah Lay', 'soso'],
+  ['Fireboy DML', 'Peru'],
+  ['Kizz Daniel', 'Buga'],
+  ['Ruger', 'Asiwaju'],
+  ['Uncle Waffles', 'Tanzania'],
+  ['Tyler ICU', 'Mnike'],
+  ['Master KG', 'Jerusalema'],
+  ['Oxlade', 'KU LO SA'],
+  // ── Throwback / oldies edit staples ──
+  ['The Cranberries', 'Linger'],
+  ['Toto', 'Africa'],
+  ['Tame Impala', 'The Less I Know the Better'],
+  ['Tame Impala', 'Borderline'],
+  ['Tame Impala', 'Let It Happen'],
+  ['ABBA', 'Dancing Queen'],
+  ['Queen', 'Bohemian Rhapsody'],
+  ['Queen', "Don't Stop Me Now"],
+  ['Whitney Houston', 'I Wanna Dance with Somebody'],
+  ['Bee Gees', "Stayin' Alive"],
+  ['Tracy Chapman', 'Fast Car'],
+  ['Phil Collins', 'In the Air Tonight'],
+  ['Fleetwood Mac', 'The Chain'],
+  ['Daft Punk', 'One More Time'],
+  ['Daft Punk', 'Harder, Better, Faster, Stronger'],
+  ['Gotye', 'Somebody That I Used to Know'],
+  ['MGMT', 'Kids'],
+  ['MGMT', 'Electric Feel'],
+  ['Empire of the Sun', 'We Are the People'],
+  ['Foster the People', 'Pumped Up Kicks'],
+  ['The Cure', 'Just Like Heaven'],
+  ['Depeche Mode', 'Enjoy the Silence'],
+  ['New Order', 'Blue Monday'],
+  ['Talking Heads', 'Once in a Lifetime'],
+  ['The Temptations', 'My Girl'],
+  ['Elvis Presley', "Can't Help Falling in Love"],
+  ['Eagles', 'Hotel California'],
+  ['Journey', "Don't Stop Believin'"],
+  ['Bon Jovi', "Livin' on a Prayer"],
+  ['Nirvana', 'Smells Like Teen Spirit'],
+  ['Nirvana', 'Come as You Are'],
+  ['Oasis', 'Wonderwall'],
+  ['Oasis', "Don't Look Back in Anger"],
+  ['Red Hot Chili Peppers', "Can't Stop"],
+  ['Red Hot Chili Peppers', 'Californication'],
+  ['The Police', 'Every Breath You Take'],
+  ['*NSYNC', 'Bye Bye Bye'],
+  ['Backstreet Boys', 'I Want It That Way'],
+  ['Spice Girls', 'Wannabe'],
+  // ── Movie / TV / anime / game sync ──
+  ['Metallica', 'Master of Puppets'],
+  ['The Cramps', 'Goo Goo Muck'],
+  ['Creepy Nuts', 'Bling-Bang-Bang-Born'],
+  ['Kenshi Yonezu', 'KICK BACK'],
+  ['YOASOBI', 'Idol'],
+  ['YOASOBI', 'Racing Into the Night'],
+  ['Ado', 'New Genesis'],
+  ['Ado', 'Show'],
+  ['Eve', 'Kaikai Kitan'],
+  ['LiSA', 'Gurenge'],
+  ['Aimer', 'Zankyou Sanka'],
+  ['Survivor', 'Eye of the Tiger'],
+  ['Labrinth', 'Never Felt So Alone'],
+  ['Labrinth', 'Mount Everest'],
+  ['Labrinth', "Still Don't Know My Name"],
+  // ── Electronic / house / festival ──
+  ['Calvin Harris', 'One Kiss'],
+  ['Calvin Harris', 'Feels'],
+  ['David Guetta', 'Titanium'],
+  ['Avicii', 'Wake Me Up'],
+  ['Avicii', 'Levels'],
+  ['Avicii', 'The Nights'],
+  ['Swedish House Mafia', "Don't You Worry Child"],
+  ['Fred again..', 'Delete Forever'],
+  ['Fred again..', 'Rumble'],
+  ['Fred again..', 'turn on the lights again..'],
+  ['John Summit', 'Where You Are'],
+  ['Dom Dolla', 'Saving Up'],
+  ['Dom Dolla', 'Miracle Maker'],
+  ['ACRAZE', 'Do It To It'],
+  ['Joel Corry', 'Head & Heart'],
+  ['Eliza Rose', 'B.O.T.A. (Baddest Of Them All)'],
+  ['Disclosure', 'Latch'],
+  ['Flume', 'Never Be Like You'],
+  ['Marshmello', 'Happier'],
+  ['The Chainsmokers', 'Closer'],
+  ['Kygo', 'Firestone'],
+  ['Purple Disco Machine', 'In The Dark'],
+  // ── Country (Reels/Shorts) ──
+  ['Morgan Wallen', 'Last Night'],
+  ['Morgan Wallen', 'You Proof'],
+  ['Morgan Wallen', 'Whiskey Glasses'],
+  ['Zach Bryan', 'Something in the Orange'],
+  ['Zach Bryan', 'Pink Skies'],
+  ['Luke Combs', 'Fast Car'],
+  ['Bailey Zimmerman', 'Rock and a Hard Place'],
+  ['Bailey Zimmerman', 'Fall in Love'],
+  ['Jelly Roll', 'Need a Favor'],
+  ['Jelly Roll', 'Save Me'],
+  ['Post Malone', 'I Had Some Help'],
+  ['Megan Moroney', 'Tennessee Orange'],
+  ['Warren Zeiders', 'Pretty Little Poison'],
+  ['Tucker Wetmore', 'Wine Into Whiskey'],
+  // ── Meme / novelty that genuinely charted ──
+  ['Yung Gravy', 'Betty (Get Money)'],
+  ['bbno$', 'edamame'],
+  ['Jax', "Victoria's Secret"],
+  ['Oliver Tree', 'Miss You'],
+  ['GAYLE', 'abcdefu'],
+  ['Lubalin', 'this is berk'],
+];
+
+// ── Short-form canon, part 2: deeper catalog cuts (keeps net additions well past +500) ──
+const TIKTOK_SEED_SHORTFORM2 = [
+  // Hip-hop / rap deep cuts
+  ['Drake', 'Hotline Bling'],
+  ['Drake', 'In My Feelings'],
+  ['Drake', 'One Dance'],
+  ['Drake', 'Passionfruit'],
+  ['Drake', 'Laugh Now Cry Later'],
+  ['Drake', 'Jimmy Cooks'],
+  ['Drake', 'Rich Flex'],
+  ['Drake', 'First Person Shooter'],
+  ['Drake', 'Knife Talk'],
+  ['Drake', 'Way 2 Sexy'],
+  ['Drake', "God's Plan"],
+  ['Kanye West', 'Stronger'],
+  ['Kanye West', 'Heartless'],
+  ['Kanye West', 'Bound 2'],
+  ['Kanye West', 'Flashing Lights'],
+  ['Kanye West', 'Runaway'],
+  ['Kanye West', 'Father Stretch My Hands Pt. 1'],
+  ['Travis Scott', 'Antidote'],
+  ['Travis Scott', 'BUTTERFLY EFFECT'],
+  ['Travis Scott', 'MY EYES'],
+  ['Travis Scott', '90210'],
+  ['Kendrick Lamar', 'HUMBLE.'],
+  ['Kendrick Lamar', 'DNA.'],
+  ['Kendrick Lamar', 'Money Trees'],
+  ['J. Cole', 'MIDDLE CHILD'],
+  ['Future', 'Mask Off'],
+  ['Metro Boomin', 'Trance'],
+  ['Don Toliver', 'After Party'],
+  ['Don Toliver', 'Bandit'],
+  ['Gunna', 'pushin P'],
+  ['Gunna', 'banking on me'],
+  ['Lil Baby', 'Drip Too Hard'],
+  ['Lil Baby', 'The Bigger Picture'],
+  ['21 Savage', 'a lot'],
+  ['21 Savage', 'redrum'],
+  // R&B / rap women
+  ['SZA', 'I Hate U'],
+  ['SZA', 'Love Galore'],
+  ['SZA', 'Broken Clocks'],
+  ['SZA', 'Drew Barrymore'],
+  ['Megan Thee Stallion', 'Body'],
+  ['Megan Thee Stallion', 'Sweetest Pie'],
+  ['Megan Thee Stallion', 'Hiss'],
+  ['Megan Thee Stallion', 'Mamushi'],
+  ['Megan Thee Stallion', 'Cobra'],
+  ['Cardi B', 'I Like It'],
+  ['Cardi B', 'Bodak Yellow'],
+  ['Cardi B', 'Money'],
+  ['Cardi B', 'Bongos'],
+  ['Nicki Minaj', 'Anaconda'],
+  ['Nicki Minaj', 'Super Bass'],
+  ['Nicki Minaj', 'Barbie World'],
+  ['Nicki Minaj', 'FTCU'],
+  ['Latto', 'Big Energy'],
+  ['Latto', 'Put It On Da Floor Again'],
+  ['GloRilla', "FNF (Let's Go)"],
+  ['Tyla', 'Truth or Dare'],
+  ['Tyla', 'ART'],
+  // Pop deep cuts
+  ['Taylor Swift', 'exile'],
+  ['Taylor Swift', 'the 1'],
+  ['Taylor Swift', 'Look What You Made Me Do'],
+  ['Taylor Swift', '...Ready for It?'],
+  ['Taylor Swift', 'Wildest Dreams'],
+  ['Taylor Swift', 'Lover'],
+  ['Taylor Swift', 'You Belong with Me'],
+  ['Taylor Swift', 'Love Story'],
+  ['Ariana Grande', 'into you'],
+  ['Ariana Grande', 'breathin'],
+  ['Ariana Grande', 'no tears left to cry'],
+  ['Ariana Grande', 'God is a woman'],
+  ['Ariana Grande', 'needy'],
+  ['The Weeknd', 'In Your Eyes'],
+  ['The Weeknd', 'I Feel It Coming'],
+  ['The Weeknd', 'Out of Time'],
+  ['The Weeknd', 'Sacrifice'],
+  ['Billie Eilish', "when the party's over"],
+  ['Billie Eilish', 'bury a friend'],
+  ['Billie Eilish', 'my future'],
+  ['Billie Eilish', 'Your Power'],
+  ['Olivia Rodrigo', 'lacy'],
+  ['Olivia Rodrigo', 'logical'],
+  ['Olivia Rodrigo', "pretty isn't pretty"],
+  ['Sabrina Carpenter', 'Sue Me'],
+  ['Sabrina Carpenter', 'Because I Liked a Boy'],
+  ['Sabrina Carpenter', 'Fast Times'],
+  ['Doechii', 'Boom Bap'],
+  ['Doechii', 'Nissan Altima'],
+  ['Doechii', 'Denial Is a River'],
+  ['Chappell Roan', 'Femininomenon'],
+  ['Chappell Roan', 'My Kink Is Karma'],
+  ['Chappell Roan', 'Super Graphic Ultra Modern Girl'],
+  ['Gracie Abrams', 'Risk'],
+  ['Gracie Abrams', "I miss you, I'm sorry"],
+  ['Hozier', 'Take Me to Church'],
+  ['Hozier', 'Work Song'],
+  ['Hozier', 'Cherry Wine'],
+  ['Lizzo', 'Good as Hell'],
+  ['Lizzo', 'Truth Hurts'],
+  ['Lizzo', 'Juice'],
+  ['Benson Boone', 'In the Stars'],
+  ['Benson Boone', 'Slow It Down'],
+  ['Teddy Swims', 'The Door'],
+  ['Teddy Swims', 'Bad Dreams'],
+  ['d4vd', 'Feel It'],
+  // Latin
+  ['Bad Bunny', 'Yonaguni'],
+  ['Bad Bunny', 'Callaita'],
+  ['Bad Bunny', 'Efecto'],
+  ['KAROL G', 'Amargura'],
+  ['KAROL G', 'Si Antes Te Hubiera Conocido'],
+  ['Rauw Alejandro', 'BESO'],
+  ['Feid', 'Luna'],
+  ['Peso Pluma', 'Carnal'],
+  ['Shakira', "Hips Don't Lie"],
+  ['Shakira', 'Waka Waka (This Time for Africa)'],
+  ['Shakira', 'Whenever, Wherever'],
+  ['Ozuna', 'Taki Taki'],
+  // Afrobeats / amapiano
+  ['Rema', 'Dumebi'],
+  ['Wizkid', 'Money & Love'],
+  ['CKay', 'Emiliana'],
+  ['Burna Boy', 'Ye'],
+  ['Burna Boy', 'On the Low'],
+  ['Tems', 'Crazy Tings'],
+  ['Ayra Starr', 'Sability'],
+  // K-pop deep cuts
+  ['NewJeans', 'Hype Boy'],
+  ['NewJeans', 'Ditto'],
+  ['NewJeans', 'OMG'],
+  ['NewJeans', 'How Sweet'],
+  ['aespa', 'Drama'],
+  ['IVE', 'I AM'],
+  ['IVE', 'LOVE DIVE'],
+  ['IVE', 'After LIKE'],
+  ['(G)I-DLE', 'TOMBOY'],
+  ['(G)I-DLE', 'Queencard'],
+  ['LE SSERAFIM', 'ANTIFRAGILE'],
+  ['LE SSERAFIM', 'Perfect Night'],
+  ['LE SSERAFIM', 'EASY'],
+  ['ITZY', 'LOCO'],
+  ['ITZY', 'WANNABE'],
+  ['Stray Kids', "God's Menu"],
+  ['Stray Kids', 'S-Class'],
+  ['Stray Kids', 'LALALALA'],
+  ['TWICE', 'The Feels'],
+  ['TWICE', 'SET ME FREE'],
+  ['SEVENTEEN', 'Super'],
+  ['Jung Kook', 'Standing Next to You'],
+  ['Jung Kook', '3D'],
+  ['Jimin', 'Like Crazy'],
+  ['Jennie', 'Mantra'],
+  // J-pop / anime
+  ['Fujii Kaze', 'Shinunoga E-Wa'],
+  ['Fujii Kaze', 'Matsuri'],
+  ['imase', 'NIGHT DANCER'],
+  ['Official HIGE DANDism', 'Subtitle'],
+  // Indie / alt deep cuts
+  ['boygenius', 'Not Strong Enough'],
+  ['Faye Webster', 'Right Side of My Neck'],
+  ['Clairo', 'Amoeba'],
+  ['TV Girl', 'Cigarettes out the Window'],
+  ['Cigarettes After Sex', 'Cry'],
+  ['Mitski', 'Your Best American Girl'],
+  ['Ethel Cain', 'Crush'],
+  ['The 1975', 'Robbers'],
+  ['The 1975', 'Somebody Else'],
+  ['Arctic Monkeys', 'Do I Wanna Know?'],
+  ['Arctic Monkeys', 'R U Mine?'],
+  // Throwback / edit staples
+  ['Radiohead', 'Creep'],
+  ['Radiohead', 'No Surprises'],
+  ['Coldplay', 'The Scientist'],
+  ['Coldplay', 'Fix You'],
+  ['The Smiths', 'This Charming Man'],
+  ['Joy Division', 'Love Will Tear Us Apart'],
+  ['Pixies', 'Where Is My Mind?'],
+  ['Bon Iver', 'Skinny Love'],
+  ['Frank Sinatra', 'Fly Me to the Moon'],
+  ['The Cranberries', 'Zombie'],
+  ['Tears for Fears', 'Head Over Heels'],
+  // Electronic
+  ['RÜFÜS DU SOL', 'Innerbloom'],
+  ['Skrillex', 'Bangarang'],
+  ['Knock2', 'dashstar*'],
+  // Country
+  ['Lainey Wilson', 'Heart Like a Truck'],
+  ['Chris Stapleton', 'Tennessee Whiskey'],
+  ['Luke Combs', 'Beautiful Crazy'],
+  ['Cody Johnson', "'Til You Can't"],
+  ['Nate Smith', 'Whiskey on You'],
+];
+
+const TIKTOK_SEED_LIST = [...TIKTOK_SEED_BASE, ...TIKTOK_SEED_SCRAPED, ...TIKTOK_SEED_CHARTS, ...TIKTOK_SEED_BULK, ...TIKTOK_SEED_SHORTFORM, ...TIKTOK_SEED_SHORTFORM2];
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let accessToken = null;
+let analysis = null;          // computed results object
+let shareCanvasReady = false; // share canvas drawn flag
+let quipTimer = null;
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ============================================================
+   SMALL HELPERS
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+// Fold accents (é→e, ñ→n, ï→i…) before stripping, so "Telepatía"/"Tiësto"/"Måneskin" still match.
+const norm = s => (s || '').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Normalize a track key for TikTok matching:
+// - lowercases and strips punctuation (via norm)
+// - aggressively removes remix/edit/slowed/sped-up/version noise from titles
+// - standardizes \"feat.\" / \"with\" credits so Spotify vs playlist naming differences still match.
+function normalizeTrackKey(artist, title) {
+  artist = artist || '';
+  title = title || '';
+
+  let t = title.toLowerCase();
+
+  // Strip common mix/version tags at the end.
+  t = t.replace(/\s*-\s*(slowed|sped up|speed up|reverb|edit|remix|version|jersey club remix|nightcore|slowed \+ reverb)\b.*$/i, '');
+  t = t.replace(/\s*\((slowed|sped up|speed up|reverb|edit|remix|version|jersey club remix|nightcore|slowed \+ reverb)[^)]*\)\s*$/i, '');
+
+  // Normalize \"feat.\" / \"ft.\" / \"with\" sections so mismatched feature credits don't break equality.
+  t = t.replace(/\s*\((feat\.?|ft\.?|with)\s+[^)]+\)\s*$/i, '');
+  t = t.replace(/\s*-\s*(feat\.?|ft\.?|with)\s+.+$/i, '');
+
+  // Collapse multiple spaces left behind.
+  t = t.replace(/\s+/g, ' ').trim();
+
+  return norm((artist || '') + ' ' + t);
+}
+
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  $('view-' + name).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function showToast(msg, ms = 2600) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+function landingError(msg) {
+  showView('landing');
+  $('landing-error').textContent = msg || '';
+}
+
+function setStatus(text) { $('status-line').textContent = text; }
+function setProgress(fraction) {
+  const fill = $('progress-fill');
+  fill.classList.remove('indeterminate');
+  fill.style.width = Math.max(0, Math.min(1, fraction)) * 100 + '%';
+}
+function setIndeterminate() { $('progress-fill').classList.add('indeterminate'); }
+
+function cleanUrl() {
+  history.replaceState({}, document.title, location.pathname);
+}
+
+/* ============================================================
+   QUIP ROTATION (loading flavor)
+   ============================================================ */
+const QUIPS = [
+  'Inspecting your questionable choices…',
+  'Cross-referencing with the For You page…',
+  'Calculating your ring light probability…',
+  'Judging silently…',
+  'Consulting the algorithm that raised you…',
+  'This might hurt…',
+  'Preparing the receipts…',
+  'Pretending to be surprised…',
+];
+function startQuips() {
+  const el = $('quip-line');
+  let idx = -1;
+  const next = () => {
+    el.style.opacity = '0';
+    setTimeout(() => {
+      let n;
+      do { n = Math.floor(Math.random() * QUIPS.length); } while (n === idx && QUIPS.length > 1);
+      idx = n;
+      el.textContent = QUIPS[idx];
+      el.style.opacity = '1';
+    }, reduceMotion ? 0 : 400);
+  };
+  next();
+  quipTimer = setInterval(next, 2200);
+}
+function stopQuips() {
+  if (quipTimer) { clearInterval(quipTimer); quipTimer = null; }
+}
+
+/* ============================================================
+   PKCE OAUTH
+   ============================================================ */
+function generateRandomString(length) {
+  const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+  const values = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(values).map(x => possible[x % possible.length]).join('');
+}
+async function sha256(plain) {
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(plain));
+}
+function base64urlencode(buffer) {
+  let str = '';
+  const bytes = new Uint8Array(buffer);
+  for (const b of bytes) str += String.fromCharCode(b);
+  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function generateCodeChallenge(verifier) {
+  return base64urlencode(await sha256(verifier));
+}
+
+async function startSpotifyAuth(pendingAction) {
+  if (!SPOTIFY_CLIENT_ID || SPOTIFY_CLIENT_ID === 'YOUR_CLIENT_ID_HERE') {
+    landingError('Spotify Client ID not configured. Add it to the top of index.html.');
+    return;
+  }
+  sessionStorage.setItem('pending_action', JSON.stringify(pendingAction));
+  const verifier = generateRandomString(128);
+  sessionStorage.setItem('code_verifier', verifier);
+  const challenge = await generateCodeChallenge(verifier);
+  const state = generateRandomString(16);
+  sessionStorage.setItem('auth_state', state);
+
+  const params = new URLSearchParams({
+    client_id: SPOTIFY_CLIENT_ID,
+    response_type: 'code',
+    redirect_uri: REDIRECT_URI,
+    scope: 'user-library-read',
+    code_challenge_method: 'S256',
+    code_challenge: challenge,
+    state,
+  });
+  location.href = 'https://accounts.spotify.com/authorize?' + params.toString();
+}
+
+async function exchangeCodeForToken(code) {
+  const body = new URLSearchParams({
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: REDIRECT_URI,
+    client_id: SPOTIFY_CLIENT_ID,
+    code_verifier: sessionStorage.getItem('code_verifier') || '',
+  });
+  const res = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+  if (!res.ok) throw new Error('token_exchange_failed');
+  const data = await res.json();
+  return data.access_token;
+}
+
+// Runs on page load; detects the OAuth callback.
+async function handleRedirectCallback() {
+  const url = new URL(location.href);
+  const code = url.searchParams.get('code');
+  const err = url.searchParams.get('error');
+  const returnedState = url.searchParams.get('state');
+
+  if (err) {
+    cleanUrl();
+    landingError('You cancelled the login. No data was fetched.');
+    return;
+  }
+  if (!code) return; // normal load
+
+  const savedState = sessionStorage.getItem('auth_state');
+  cleanUrl();
+  if (savedState && returnedState !== savedState) {
+    landingError('Login failed. Try again.');
+    return;
+  }
+
+  try {
+    accessToken = await exchangeCodeForToken(code);
+  } catch (e) {
+    landingError('Login failed. Try again.');
+    return;
+  }
+
+  const pending = JSON.parse(sessionStorage.getItem('pending_action') || 'null');
+  if (pending && pending.type === 'playlist') {
+    runAnalysis({ type: 'playlist', url: pending.url });
+  } else {
+    runAnalysis({ type: 'liked' });
+  }
+}
+
+/* ============================================================
+   SPOTIFY FETCHING
+   ============================================================ */
+function parsePlaylistId(input) {
+  input = (input || '').trim();
+  let m = input.match(/spotify:playlist:([A-Za-z0-9]+)/);
+  if (m) return m[1];
+  m = input.match(/open\.spotify\.com\/playlist\/([A-Za-z0-9]+)/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9]{22}$/.test(input)) return input;
+  return null;
+}
+
+function mapItem(item) {
+  const t = item && item.track ? item.track : item;
+  if (!t) return null;
+  const artist = (t.artists && t.artists[0] && t.artists[0].name) || 'Unknown';
+  return { id: t.id || null, name: t.name || 'Unknown', artist };
+}
+
+// Returns { tracks, incomplete }
+async function fetchTracks(source) {
+  const headers = { Authorization: 'Bearer ' + accessToken };
+  let urlStr;
+  if (source.type === 'liked') {
+    urlStr = 'https://api.spotify.com/v1/me/tracks?limit=50&offset=0';
+  } else {
+    const pid = parsePlaylistId(source.url);
+    if (!pid) throw new FriendlyError("That doesn't look like a Spotify playlist URL.");
+    urlStr = `https://api.spotify.com/v1/playlists/${pid}/tracks?limit=100&offset=0`;
+  }
+
+  const tracks = [];
+  let total = null;
+  let incomplete = false;
+
+  try {
+    while (urlStr) {
+      const res = await fetch(urlStr, { headers });
+      if (res.status === 401) throw new FriendlyError('Login expired. Connect your Spotify account again.');
+      if (res.status === 404 && source.type === 'playlist') {
+        throw new FriendlyError('That playlist is private or doesn’t exist. Connect your Spotify account first.');
+      }
+      if (!res.ok) throw new Error('fetch_failed_' + res.status);
+
+      const data = await res.json();
+      if (total === null) total = data.total ?? null;
+
+      for (const it of (data.items || [])) {
+        const m = mapItem(it);
+        if (m) tracks.push(m);
+      }
+      urlStr = data.next;
+      if (total) {
+        setProgress(0.05 + 0.45 * (tracks.length / total));
+        setStatus(`Fetching your tracks… (${tracks.length} / ${total})`);
+      } else {
+        setStatus(`Fetching your tracks… (${tracks.length})`);
+      }
+    }
+  } catch (e) {
+    if (e instanceof FriendlyError) throw e;
+    // network / partial pagination failure
+    if (tracks.length === 0) throw new FriendlyError("Couldn't fetch your tracks. Check your connection and try again.");
+    incomplete = true;
+  }
+
+  if (tracks.length === 0) {
+    throw new FriendlyError('No tracks found in this playlist.');
+  }
+  return { tracks, incomplete };
+}
+
+/* ============================================================
+   REFERENCE SET (Step 4)
+   ============================================================ */
+async function buildReferenceSet() {
+  setStatus('Building TikTok reference database…');
+  setIndeterminate();
+
+  // Fully offline: the reference set is the baked seed list.
+  const ids = new Set();        // unused (kept for structure)
+  const freq = new Map();       // unused (kept for structure)
+  const names = new Set();
+  const nameFreq = new Map();
+
+  for (const [artist, name] of TIKTOK_SEED_LIST) {
+    const key = normalizeTrackKey(artist, name);
+    if (!key) continue;
+    names.add(key);
+    nameFreq.set(key, (nameFreq.get(key) || 0) + 1);
+  }
+
+  const stats = {
+    playlistsTotal: 0,
+    playlistsOk: 0,
+    playlistsFailed: 0,
+    uniqueIds: ids.size,
+    uniqueNames: names.size,
+  };
+  console.log('[npc.fm] reference set built (offline):', stats);
+  return { ids, freq, names, nameFreq, stats };
+}
+
+/* ============================================================
+   MAIN PIPELINE
+   ============================================================ */
+class FriendlyError extends Error {
+  constructor(msg) { super(msg); this.name = 'FriendlyError'; }
+}
+
+async function runAnalysis(source) {
+  showView('loading');
+  setProgress(0.03);
+  setStatus('Starting…');
+  startQuips();
+
+  try {
+    // --- Fetch ---
+    const { tracks: userTracks, incomplete } = await fetchTracks(source);
+
+    // --- Reference set ---
+    const ref = await buildReferenceSet();
+
+    // --- Classify: match against the playlists you added + the offline seed list ---
+    // A song that's on a known TikTok playlist (by Spotify track ID) or in the seed list
+    // is NPC. Everything else is "based". No AI, no API calls beyond Spotify itself.
+    setStatus('Matching against your TikTok playlists…');
+    setProgress(0.75);
+    const seedSet = new Set(TIKTOK_SEED_LIST.map(([a, n]) => normalizeTrackKey(a, n)));
+    const npcSongs = [];
+    const basedSongs = [];
+    for (const track of userTracks) {
+      const nameKey = normalizeTrackKey(track.artist, track.name);
+      // Match by exact Spotify track ID OR by normalized artist+name. Name matching is
+      // essential: the same song often has different track IDs across releases/markets
+      // (single vs album vs sped-up), so ID-only matching silently misses real overlaps.
+      const idMatch = track.id ? ref.ids.has(track.id) : false;
+      const refNameMatch = ref.names.has(nameKey);
+      const seedMatch = seedSet.has(nameKey);
+      if (idMatch || refNameMatch || seedMatch) {
+        const freq = ref.nameFreq.get(nameKey) || (track.id && ref.freq.get(track.id)) || 0;
+        npcSongs.push({ ...track, source: 'set', seedMatch, freq });
+      } else {
+        basedSongs.push(track);
+      }
+    }
+    setProgress(1);
+
+    // --- Compute results ---
+    const total = userTracks.length;
+    const npcCount = npcSongs.length;
+    const npcPercent = total ? Math.round((npcCount / total) * 100) : 0;
+
+    analysis = {
+      total,
+      npcCount,
+      basedCount: basedSongs.length,
+      npcPercent,
+      npcSongs,
+      basedSongs,
+      mostNpc: pickMostNPC(npcSongs),
+      incomplete,
+      refStats: ref.stats,
+    };
+
+    stopQuips();
+    renderResults();
+  } catch (e) {
+    stopQuips();
+    if (e instanceof FriendlyError) {
+      landingError(e.message);
+    } else {
+      console.error(e);
+      landingError('Something went wrong. Try again.');
+    }
+  }
+}
+
+/* ============================================================
+   F1 — Most NPC pick logic
+   ============================================================ */
+function pickMostNPC(npcSongs) {
+  if (!npcSongs.length) return null;
+  let best = null;
+  for (const s of npcSongs) {
+    const f = s.freq || 0;
+    if (
+      !best ||
+      f > best._f ||
+      (f === best._f && s.seedMatch && !best.seedMatch)
+    ) {
+      best = { ...s, _f: f };
+    }
+  }
+  return best;
+}
+
+/* ============================================================
+   VERDICTS
+   ============================================================ */
+function verdictFor(p) {
+  if (p <= 10) return "Surprisingly based. We're shocked.";
+  if (p <= 30) return 'Some NPC activity detected. Suspicious.';
+  if (p <= 50) return 'You are mid. Sorry.';
+  if (p <= 70) return 'Heavy NPC energy. Seek help.';
+  if (p <= 90) return 'Full NPC. You own a ring light.';
+  return 'You are the NPC. There is no saving you.';
+}
+
+const COPE_RETORTS = [
+  "Cope harder. The data doesn't lie.",
+  'Denial is the first stage. The ring light is the last.',
+  'Every NPC says exactly that.',
+  'Take it up with the algorithm that raised you.',
+  'We re-ran it. Still NPC.',
+  'This reaction has been logged as further evidence.',
+];
+
+/* ============================================================
+   RENDER RESULTS
+   ============================================================ */
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderResults() {
+  const a = analysis;
+  shareCanvasReady = false;
+
+  // Verdict
+  $('verdict').classList.remove('cope');
+  $('verdict').textContent = verdictFor(a.npcPercent);
+
+  // Verdict sub (empty state: 0 NPC)
+  const sub = $('verdict-sub');
+  if (a.npcCount === 0) {
+    sub.textContent = "We couldn't find a single NPC song. Suspicious in its own way.";
+  } else {
+    sub.textContent = '';
+  }
+
+  // Banner notices (can stack)
+  const banner = $('banner');
+  const notices = [];
+  if (a.incomplete) {
+    notices.push('Some tracks failed to load (network error), so this may be missing a few.');
+  }
+  if (a.refStats && a.refStats.playlistsTotal > 0 && a.refStats.playlistsOk === 0) {
+    notices.push("Couldn't load any TikTok reference playlists — matched against the built-in list only. Check the playlist IDs / visibility (details in the browser console).");
+  }
+  if (notices.length) {
+    banner.innerHTML = notices.map(escapeHtml).join('<br>');
+    banner.classList.add('show');
+  } else {
+    banner.classList.remove('show');
+  }
+
+  // F1 — Most NPC callout
+  const mostNpc = $('most-npc');
+  if (a.mostNpc) {
+    $('most-npc-title').textContent = `${a.mostNpc.artist} — ${a.mostNpc.name}`;
+    mostNpc.classList.add('show');
+    if (!reduceMotion) {
+      mostNpc.classList.remove('animate');
+      void mostNpc.offsetWidth; // restart animation
+      mostNpc.classList.add('animate');
+    }
+  } else {
+    mostNpc.classList.remove('show');
+  }
+
+  // Stats
+  // Show count + percentage of the library for each bucket (NPC% and based% sum to 100%).
+  const basedPct = a.total ? 100 - a.npcPercent : 0;
+  $('stat-total').textContent = a.total;
+  $('stat-list').textContent = `${a.npcCount} (${a.npcPercent}%)`;
+  $('stat-based').textContent = `${a.basedCount} (${basedPct}%)`;
+
+  // Song columns
+  renderColumn($('col-npc'), a.npcSongs, '🧟', "Nothing here. Surprisingly based.");
+  renderColumn($('col-based'), a.basedSongs, '🎸', "Nothing here. It's all NPC. We're so sorry.");
+
+  showView('results');
+
+  // Animate donut + number
+  animateMeter(a.npcPercent);
+}
+
+function renderColumn(container, songs, emoji, emptyMsg) {
+  container.innerHTML = '';
+  if (!songs.length) {
+    const d = document.createElement('div');
+    d.className = 'empty-col';
+    d.textContent = emptyMsg;
+    container.appendChild(d);
+    return;
+  }
+  const cap = 50;
+  const shown = songs.slice(0, cap);
+  for (const s of shown) {
+    const row = document.createElement('div');
+    row.className = 'song';
+    row.innerHTML = `<span class="emoji">${emoji}</span><span class="name">${escapeHtml(s.artist)} — ${escapeHtml(s.name)}</span>`;
+    container.appendChild(row);
+  }
+  if (songs.length > cap) {
+    const more = document.createElement('div');
+    more.className = 'more-note';
+    more.textContent = `…and ${songs.length - cap} more`;
+    container.appendChild(more);
+  }
+}
+
+/* ============================================================
+   DONUT ANIMATION
+   ============================================================ */
+const R = 85;
+const CIRC = 2 * Math.PI * R; // ~534.07
+
+function animateMeter(target) {
+  const arc = $('donut-arc');
+  const numEl = $('donut-number');
+  arc.style.strokeDasharray = CIRC;
+
+  if (reduceMotion) {
+    arc.style.strokeDashoffset = CIRC * (1 - target / 100);
+    numEl.textContent = target + '%';
+    return;
+  }
+
+  arc.style.strokeDashoffset = CIRC; // start empty
+  const duration = 1200;
+  const start = performance.now();
+  function frame(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
+    const current = target * eased;
+    arc.style.strokeDashoffset = CIRC * (1 - current / 100);
+    numEl.textContent = Math.round(current) + '%';
+    if (t < 1) requestAnimationFrame(frame);
+    else numEl.textContent = target + '%';
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   F2 — SHARE CARD (1080x1080 canvas)
+   ============================================================ */
+function scoreColor(p) { return p >= 50 ? '#39FF14' : '#a78bfa'; }
+
+function wrapText(ctx, text, maxWidth) {
+  const words = text.split(' ');
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = w; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function buildShareCanvas() {
+  const canvas = $('share-canvas');
+  const ctx = canvas.getContext('2d');
+  const a = analysis;
+  const W = 1080, H = 1080;
+  const col = scoreColor(a.npcPercent);
+
+  // Ensure fonts are loaded before drawing (canvas silently falls back otherwise)
+  try {
+    await document.fonts.ready;
+    await Promise.all([
+      document.fonts.load("700 320px 'Space Grotesk'"),
+      document.fonts.load("500 40px 'Space Grotesk'"),
+      document.fonts.load("600 30px 'Space Grotesk'"),
+      document.fonts.load("400 28px 'JetBrains Mono'"),
+    ]);
+  } catch (e) { /* proceed anyway */ }
+
+  // Background
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(0, 0, W, H);
+
+  // Radial glow behind the number
+  const glow = ctx.createRadialGradient(W / 2, 430, 0, W / 2, 430, 320);
+  const rgb = col === '#39FF14' ? '57,255,20' : '167,139,250';
+  glow.addColorStop(0, `rgba(${rgb},0.22)`);
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.textAlign = 'center';
+
+  // Eyebrow
+  ctx.fillStyle = '#666';
+  ctx.font = "28px 'JetBrains Mono'";
+  ctx.textBaseline = 'alphabetic';
+  drawSpaced(ctx, 'NPC MUSIC DETECTOR', W / 2, 150, 6);
+
+  // Big percentage
+  ctx.fillStyle = col;
+  ctx.font = "700 340px 'Space Grotesk'";
+  ctx.textBaseline = 'middle';
+  ctx.fillText(a.npcPercent + '%', W / 2, 450);
+
+  // Verdict
+  ctx.fillStyle = '#f0f0f0';
+  ctx.font = "500 40px 'Space Grotesk'";
+  ctx.textBaseline = 'alphabetic';
+  const verdictLines = wrapText(ctx, verdictFor(a.npcPercent), W - 160);
+  let vy = 700;
+  for (const line of verdictLines) { ctx.fillText(line, W / 2, vy); vy += 50; }
+
+  // Stat line
+  ctx.fillStyle = '#888';
+  ctx.font = "26px 'JetBrains Mono'";
+  ctx.fillText(`${a.npcCount} NPC · ${a.basedCount} clean · ${a.total} total`, W / 2, vy + 30);
+
+  // Most NPC song (if any)
+  if (a.mostNpc) {
+    ctx.fillStyle = '#666';
+    ctx.font = "22px 'JetBrains Mono'";
+    drawSpaced(ctx, 'MOST NPC SONG', W / 2, 900, 4);
+    ctx.fillStyle = '#39FF14';
+    ctx.font = "600 30px 'Space Grotesk'";
+    let title = `${a.mostNpc.artist} — ${a.mostNpc.name}`;
+    title = truncateToWidth(ctx, title, W - 140);
+    ctx.fillText(title, W / 2, 945);
+  }
+
+  // Footer wordmark
+  ctx.fillStyle = '#444';
+  ctx.font = "24px 'JetBrains Mono'";
+  ctx.fillText('npc.fm', W / 2, H - 60);
+
+  shareCanvasReady = true;
+  return canvas;
+}
+
+function drawSpaced(ctx, text, cx, y, spacing) {
+  // Manual letter-spacing (centered)
+  const widths = [...text].map(ch => ctx.measureText(ch).width + spacing);
+  const totalW = widths.reduce((s, w) => s + w, 0) - spacing;
+  let x = cx - totalW / 2;
+  const prevAlign = ctx.textAlign;
+  ctx.textAlign = 'left';
+  for (let i = 0; i < text.length; i++) {
+    ctx.fillText(text[i], x, y);
+    x += widths[i];
+  }
+  ctx.textAlign = prevAlign;
+}
+
+function truncateToWidth(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
+  return t + '…';
+}
+
+async function handleDownload() {
+  await buildShareCanvas();
+  $('share-canvas').toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'npc-score.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'image/png');
+}
+
+async function handleShare() {
+  await buildShareCanvas();
+  const text = `I'm ${analysis.npcPercent}% NPC 🧟 — what are you?`;
+  $('share-canvas').toBlob(async blob => {
+    const file = new File([blob], 'npc-score.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], text });
+      } catch (e) { /* user cancelled — no-op */ }
+    } else {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Copied — paste it in the group chat.');
+      } catch (e) {
+        showToast('Couldn’t copy. Try Download image instead.');
+      }
+    }
+  }, 'image/png');
+}
+
+/* ============================================================
+   F3 — COPE BUTTON
+   ============================================================ */
+function handleRigged() {
+  const numEl = $('donut-number');
+  if (!reduceMotion) {
+    numEl.classList.remove('shake');
+    void numEl.offsetWidth;
+    numEl.classList.add('shake');
+  }
+  const v = $('verdict');
+  let retort;
+  do { retort = COPE_RETORTS[Math.floor(Math.random() * COPE_RETORTS.length)]; }
+  while (retort === v.textContent && COPE_RETORTS.length > 1);
+  v.textContent = retort;
+  v.classList.add('cope');
+}
+
+/* ============================================================
+   RESET
+   ============================================================ */
+function resetToLanding() {
+  analysis = null;
+  shareCanvasReady = false;
+  $('playlist-url').value = '';
+  $('playlist-wrap').classList.remove('open');
+  $('landing-error').textContent = '';
+  showView('landing');
+}
+
+/* ============================================================
+   WIRE UP EVENTS
+   ============================================================ */
+$('btn-connect').addEventListener('click', () => {
+  $('landing-error').textContent = '';
+  startSpotifyAuth({ type: 'liked' });
+});
+
+$('btn-playlist-toggle').addEventListener('click', () => {
+  const wrap = $('playlist-wrap');
+  wrap.classList.toggle('open');
+  if (wrap.classList.contains('open')) $('playlist-url').focus();
+});
+
+function submitPlaylist() {
+  $('landing-error').textContent = '';
+  const raw = $('playlist-url').value;
+  const pid = parsePlaylistId(raw);
+  if (!pid) {
+    $('landing-error').textContent = "That doesn't look like a Spotify playlist URL.";
+    return;
+  }
+  // Public playlist fetching still needs a user token (no client secret in-browser).
+  if (accessToken) {
+    runAnalysis({ type: 'playlist', url: raw });
+  } else {
+    startSpotifyAuth({ type: 'playlist', url: raw });
+  }
+}
+$('btn-playlist-go').addEventListener('click', submitPlaylist);
+$('playlist-url').addEventListener('keydown', e => { if (e.key === 'Enter') submitPlaylist(); });
+
+$('btn-h2h').addEventListener('click', () => {
+  showToast('Head-to-head mode is coming soon — analyze one library at a time for now.');
+});
+
+$('btn-download').addEventListener('click', handleDownload);
+$('btn-share').addEventListener('click', handleShare);
+$('btn-rigged').addEventListener('click', handleRigged);
+$('btn-reset').addEventListener('click', resetToLanding);
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+handleRedirectCallback();
+</script>
+</body>
+</html>
