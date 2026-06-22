@@ -3018,9 +3018,9 @@ function cleanUrl() {
 const QUIPS = [
   'Inspecting your questionable choices…',
   'Cross-referencing with the For You page…',
-  'Calculating your ring light probability…',
+  // 'Calculating your ring light probability…',
   'Judging silently…',
-  'Consulting the algorithm that raised you…',
+  'Consulting the algorithm…',
   'This might hurt…',
   'Preparing the receipts…',
   'Pretending to be surprised…',
@@ -3350,13 +3350,13 @@ function verdictFor(p) {
   if (p <= 30) return 'Some NPC activity detected. Suspicious.';
   if (p <= 50) return 'You are mid. Sorry.';
   if (p <= 70) return 'Heavy NPC energy. Seek help.';
-  if (p <= 90) return 'Full NPC. You own a ring light.';
+  if (p <= 90) return 'Full NPC.';
   return 'You are the NPC. There is no saving you.';
 }
 
 const COPE_RETORTS = [
   "Cope harder. The data doesn't lie.",
-  'Denial is the first stage. The ring light is the last.',
+  'Denial is the first stage.',
   'Every NPC says exactly that.',
   'Take it up with the algorithm that raised you.',
   'We re-ran it. Still NPC.',
